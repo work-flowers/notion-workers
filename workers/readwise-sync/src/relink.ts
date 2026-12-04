@@ -40,6 +40,7 @@ function asinFromUrl(url: string | null | undefined): string | null {
 async function queryAll(
 	dataSourceId: string,
 	body: Record<string, unknown>,
+	properties: readonly string[],
 	wait: Wait,
 ): Promise<any[]> {
 	const rows: any[] = [];
@@ -50,7 +51,7 @@ async function queryAll(
 			page_size: 100,
 			...body,
 			...(cursor ? { start_cursor: cursor } : {}),
-		});
+		}, properties);
 		rows.push(...res.results);
 		cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined;
 	} while (cursor);
@@ -79,6 +80,7 @@ export async function relinkHighlights(wait: Wait): Promise<number> {
 		queryAll(
 			HIGHLIGHTS_DATA_SOURCE_ID,
 			{ filter: { property: "Category", select: { equals: "Books" } } },
+			["URL", "Title", "Author"],
 			wait,
 		),
 		// Rows without a Book ID predate the switch to the tracker and are
@@ -93,6 +95,7 @@ export async function relinkHighlights(wait: Wait): Promise<number> {
 					],
 				},
 			},
+			["Readwise ID", RELATION_PROPERTY],
 			wait,
 		),
 		fetchHighlightBooks(),

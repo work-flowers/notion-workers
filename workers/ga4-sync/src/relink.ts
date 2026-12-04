@@ -73,7 +73,11 @@ export async function relinkPage(
 	if (cursor) body.start_cursor = cursor;
 
 	await wait();
-	const res = await queryDataSource(pagePerformanceDataSourceId(), body);
+	const res = await queryDataSource(pagePerformanceDataSourceId(), body, [
+		"title",
+		STATIC_RELATION_PROPERTY,
+		BLOG_RELATION_PROPERTY,
+	]);
 
 	let updated = 0;
 	let cleared = 0;

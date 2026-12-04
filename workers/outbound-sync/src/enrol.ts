@@ -62,6 +62,20 @@ function contactBlockReason(email: string, contact: Props): string | null {
 	return null;
 }
 
+/** Every Outbound Leads property read from a candidate's `props` below. */
+const LEAD_PROPERTIES = [
+	"title",
+	"Email",
+	"Company",
+	"Location",
+	"LinkedIn Profile URL",
+	"Apollo ID",
+	"Role",
+	"Apollo Lists",
+	"Contacts",
+	PUSH_TO_CAMPAIGN,
+] as const;
+
 /** Every lead the hourly run should try. Status is the human column; the rest are synced. */
 export async function enrolmentCandidates(): Promise<Lead[]> {
 	const leads: Lead[] = [];
@@ -78,7 +92,7 @@ export async function enrolmentCandidates(): Promise<Lead[]> {
 					{ property: PUSH_BLOCKED, rich_text: { is_empty: true } },
 				],
 			},
-		});
+		}, LEAD_PROPERTIES);
 		for (const p of res.results) leads.push({ pageId: p.id, props: p.properties ?? {} });
 		cursor = res.has_more ? (res.next_cursor ?? undefined) : undefined;
 	} while (cursor);

@@ -38,14 +38,14 @@ function plainText(property: any): string {
 	return parts.map((p: any) => p?.plain_text ?? "").join("").trim();
 }
 
-async function queryAll(dataSourceId: string): Promise<NotionPage[]> {
+async function queryAll(dataSourceId: string, properties: readonly string[]): Promise<NotionPage[]> {
 	const pages: NotionPage[] = [];
 	let cursor: string | undefined;
 
 	do {
 		const body: Record<string, unknown> = { page_size: 100 };
 		if (cursor) body.start_cursor = cursor;
-		const res = await queryDataSource(dataSourceId, body);
+		const res = await queryDataSource(dataSourceId, body, properties);
 		pages.push(...(res.results as NotionPage[]));
 		cursor = res.next_cursor ?? undefined;
 	} while (cursor);
@@ -75,8 +75,8 @@ export async function loadSourcePages(): Promise<SourcePageIndex> {
 	};
 
 	const [staticPages, blogPosts] = await Promise.all([
-		queryAll(PAGES_LIST_DATA_SOURCE_ID),
-		queryAll(BLOG_POSTS_DATA_SOURCE_ID),
+		queryAll(PAGES_LIST_DATA_SOURCE_ID, ["Path", "Title"]),
+		queryAll(BLOG_POSTS_DATA_SOURCE_ID, ["Slug", "Post Title"]),
 	]);
 
 	for (const page of staticPages) {

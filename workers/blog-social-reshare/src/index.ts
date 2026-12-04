@@ -78,7 +78,7 @@ async function findExistingReshare(blogPageId: string): Promise<string | undefin
 			],
 		},
 		page_size: 1,
-	});
+	}, ["title"]); // only the id is used
 	return result.results[0]?.id;
 }
 
