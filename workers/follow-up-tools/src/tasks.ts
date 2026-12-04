@@ -65,6 +65,19 @@ export function parseTask(page: any): TaskRecord {
  * of a finished task"), so there is no status filter here — the shortlist in
  * match.ts decides which closed tasks Jev actually sees.
  */
+/** Every Tasks property parseTask reads. */
+const TASK_PROPERTIES = [
+	"Task name",
+	"Status",
+	"Assignee",
+	"Ticket ID",
+	"Summary",
+	"Due date",
+	"Parent task",
+	"Meeting Notes",
+	...CONTEXT_RELATIONS,
+];
+
 export async function loadAllTasks(): Promise<TaskRecord[]> {
 	const tasks: TaskRecord[] = [];
 	let cursor: string | undefined;
@@ -72,7 +85,7 @@ export async function loadAllTasks(): Promise<TaskRecord[]> {
 		const res = await queryDataSource(TASKS_DATA_SOURCE_ID, {
 			page_size: 100,
 			...(cursor ? { start_cursor: cursor } : {}),
-		});
+		}, TASK_PROPERTIES);
 		for (const page of res.results) {
 			if (!page.in_trash && !page.archived) tasks.push(parseTask(page));
 		}

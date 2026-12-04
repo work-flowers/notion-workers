@@ -91,7 +91,12 @@ async function listChildren(pageId: string, pacer: Pacer): Promise<Block[]> {
 	return blocks;
 }
 
-async function queryAll(dataSourceId: string, body: Record<string, unknown>, pacer: Pacer): Promise<any[]> {
+async function queryAll(
+	dataSourceId: string,
+	body: Record<string, unknown>,
+	properties: readonly string[],
+	pacer: Pacer,
+): Promise<any[]> {
 	const rows: any[] = [];
 	let cursor: string | null = null;
 	do {
@@ -100,7 +105,7 @@ async function queryAll(dataSourceId: string, body: Record<string, unknown>, pac
 			...body,
 			page_size: 100,
 			...(cursor ? { start_cursor: cursor } : {}),
-		});
+		}, properties);
 		rows.push(...page.results);
 		cursor = page.has_more ? page.next_cursor : null;
 	} while (cursor);
@@ -112,6 +117,7 @@ async function supercutRowsByVideoId(pacer: Pacer): Promise<Map<string, string[]
 	const rows = await queryAll(
 		SUPERCUT_RECORDINGS_DATA_SOURCE,
 		{ filter: { property: SUPERCUT_VIDEO_ID_PROPERTY, rich_text: { is_not_empty: true } } },
+		[SUPERCUT_VIDEO_ID_PROPERTY],
 		pacer,
 	);
 	const byVideoId = new Map<string, string[]>();
@@ -144,7 +150,9 @@ export async function syncPages(videoIdProperty: string, pacer: Pacer): Promise<
 	}
 	const byVideoId = hasRelation ? await supercutRowsByVideoId(pacer) : new Map<string, string[]>();
 
-	const videoRows = await queryAll(videosDataSource, {}, pacer);
+	// The relation column is hand-added, so only ask for it once it exists.
+	const videoProperties = hasRelation ? [videoIdProperty, RELATION_PROPERTY] : [videoIdProperty];
+	const videoRows = await queryAll(videosDataSource, {}, videoProperties, pacer);
 	result.rows = videoRows.length;
 	for (const row of videoRows) {
 		const videoId = plainText(row.properties?.[videoIdProperty]);

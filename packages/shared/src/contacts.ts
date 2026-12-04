@@ -253,7 +253,7 @@ export async function lookupExistingContacts(
 				filter: { or: orFilters },
 				page_size: 100,
 				...(cursor ? { start_cursor: cursor } : {}),
-			});
+			}, [PRIMARY_EMAIL_PROPERTY, SECONDARY_EMAIL_PROPERTY]);
 			for (const page of resp.results ?? []) {
 				const primary = page.properties?.[PRIMARY_EMAIL_PROPERTY]?.email;
 				if (primary && !map.has(String(primary).toLowerCase())) {

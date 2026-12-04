@@ -19,6 +19,7 @@ export { buildInternalUserMap, resolveInternalUserIds } from "./internalUsers";
 export { toNotionMarkdown } from "./markdown";
 export {
 	createPage,
+	filterPropertiesQuery,
 	queryDataSource,
 	retrieveDataSource,
 	retrievePage,

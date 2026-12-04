@@ -45,7 +45,7 @@ async function findRow(acquisitionId: string): Promise<any | null> {
 	const res = await queryDataSource(DOWNLOADS_DATA_SOURCE_ID, {
 		filter: { property: "Acquisition ID", rich_text: { equals: acquisitionId } },
 		page_size: 1,
-	});
+	}, ["title"]); // only the row's id is used
 	return res.results[0] ?? null;
 }
 
