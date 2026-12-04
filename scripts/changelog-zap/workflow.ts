@@ -21,14 +21,15 @@ const ICON_PX = 256;
  * - "mintlify": Mintlify changelogs, one RSS item per date. The body is that
  *   date's section of the page's `.md` twin. Key `<id>:<ISO date>`.
  * - "page": anything else, one RSS item per page. The body is the item's link
- *   run through Zapier's Web Parser as markdown, minus lines matching `strip`.
+ *   run through Zapier's Web Parser as markdown, minus lines matching `strip`,
+ *   and cut at the first line matching `cutAt` (a "more posts" tail).
  *   Key `<id>:<link path>`.
  */
 type Feed = {
 	id: string;
 	product: string;
 	logoDomain: string;
-	body: { kind: "mintlify"; page: string } | { kind: "page"; strip?: RegExp[] };
+	body: { kind: "mintlify"; page: string } | { kind: "page"; strip?: RegExp[]; cutAt?: RegExp };
 };
 
 // To add a feed: add its URL to the trigger and an entry here (plus a Product
@@ -61,6 +62,28 @@ const FEEDS: Record<string, Feed> = {
 	},
 };
 
+/**
+ * Changelogs with no RSS feed, read from their listing page instead by the
+ * daily schedule deployment (or a manual run with { scrape_listings: true }).
+ * Each listing item is then written exactly like a "page" feed item.
+ */
+const LISTINGS: Record<string, Feed> = {
+	// claude.com/changelog: Next.js, no feed or `.md` twin (checked 2026-12-04).
+	// The listing shows the latest 20 posts as <article>s with a date and link.
+	"https://claude.com/changelog": {
+		id: "claude",
+		product: "Claude",
+		logoDomain: "claude.com",
+		body: {
+			kind: "page",
+			strip: [/^\[Skip to main content\]/],
+			// Each post page ends with an "Earlier updates" feed that Web Parser
+			// flattens to date lines and summaries; the post ends before the first.
+			cutAt: /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/,
+		},
+	},
+};
+
 const InputSchema = z
 	.object({
 		title: z.string().nullable().optional(),
@@ -70,6 +93,8 @@ const InputSchema = z
 		// Manual runs only: replay every item currently in this feed.
 		backfill_feed_url: z.string().nullable().optional(),
 		backfill_limit: z.number().nullable().optional(),
+		// Manual runs only: scrape LISTINGS now, as the daily schedule does.
+		scrape_listings: z.boolean().nullable().optional(),
 	})
 	.loose();
 
@@ -164,6 +189,37 @@ function parseRssItems(xml: string): Item[] {
 		link: text(m[1], "link"),
 		pubDate: text(m[1], "pubDate"),
 	}));
+}
+
+const decodeEntities = (s: string): string =>
+	s
+		.replace(/&#x([0-9a-f]+);/gi, (_m, h: string) => String.fromCodePoint(parseInt(h, 16)))
+		.replace(/&#(\d+);/g, (_m, d: string) => String.fromCodePoint(Number(d)))
+		.replace(/&quot;/g, '"')
+		.replace(/&lt;/g, "<")
+		.replace(/&gt;/g, ">")
+		.replace(/&amp;/g, "&");
+
+/**
+ * Posts on a changelog listing page: each `<article>` holding a "Mon D, YYYY"
+ * date and an `<h2><a href>` title. pubDate is rewritten as "D Mon YYYY" so
+ * pubDateToISO reads it like an RSS date.
+ */
+function parseListingItems(html: string, origin: string): Item[] {
+	const items: Item[] = [];
+	for (const m of html.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/g)) {
+		const block = m[1];
+		const date = /([A-Z][a-z]{2,}) (\d{1,2}), (\d{4})</.exec(block);
+		const link = /<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/.exec(block);
+		if (!date || !link) continue;
+		const href = link[1].startsWith("/") ? `${origin}${link[1]}` : link[1];
+		items.push({
+			title: decodeEntities(link[2].replace(/<[^>]+>/g, "")).trim(),
+			link: href,
+			pubDate: `${date[2]} ${date[1]} ${date[3]}`,
+		});
+	}
+	return items;
 }
 
 const sdk = createZapierSdk();
@@ -280,7 +336,13 @@ async function processItem(ctx: any, feed: Feed, item: Item, prefix = ""): Promi
 			const content = page?.content ?? "";
 			const origin = new URL(page?.url || item.link).origin;
 			const lead = page?.lead_image_url && !content.includes(page.lead_image_url) ? `![](${page.lead_image_url})\n\n` : "";
-			const cleaned = cleanBody(lead + content, origin, source.strip);
+			let text = content;
+			if (source.cutAt) {
+				const lines = text.split("\n");
+				const cut = lines.findIndex((l) => source.cutAt!.test(l.trim()));
+				if (cut !== -1) text = lines.slice(0, cut).join("\n");
+			}
+			const cleaned = cleanBody(lead + text, origin, source.strip);
 			if (!cleaned) throw new Error(`Web Parser returned no content for ${item.link}`);
 			return cleaned;
 		},
@@ -341,6 +403,36 @@ async function processItem(ctx: any, feed: Feed, item: Item, prefix = ""): Promi
 	return { action: "created", key, pageId: created.id as string };
 }
 
+/**
+ * Write the listing's posts that have no page yet. One fetch for the listing
+ * and one Key query for all its posts, so a day with nothing new costs 2 tasks.
+ */
+async function scrapeListing(ctx: any, listingUrl: string, feed: Feed): Promise<Record<string, unknown>> {
+	const items: Item[] = await ctx.step(`read-listing-${feed.id}`, async () => {
+		const res = await sdk.fetch(listingUrl, { method: "GET" });
+		if (!res.ok) throw new Error(`${listingUrl} → ${res.status}`);
+		const parsed = parseListingItems(await res.text(), new URL(listingUrl).origin);
+		// An empty parse means the page changed shape: fail loudly, never skip.
+		if (parsed.length === 0) throw new Error(`No posts parsed from ${listingUrl}; has its markup changed?`);
+		return parsed;
+	});
+	const keyFor = (item: Item) =>
+		`${feed.id}:${item.link.replace(/^https?:\/\/[^/]+\/?/, "").replace(/[?#].*$/, "").replace(/\/$/, "")}`;
+	const known: string[] = await ctx.step(`known-keys-${feed.id}`, async () => {
+		const found = await notion("POST", `/data_sources/${DATA_SOURCE_ID}/query?filter_properties=Key`, {
+			filter: { or: items.map((i) => ({ property: "Key", rich_text: { equals: keyFor(i) } })) },
+			page_size: 100,
+		});
+		return (found.results ?? []).map(keyOf);
+	});
+	const todo = items.filter((i) => !known.includes(keyFor(i)));
+	const results: Record<string, unknown>[] = [];
+	for (const [i, item] of todo.entries()) {
+		results.push(await processItem(ctx, feed, item, `${feed.id}-${i}-`));
+	}
+	return { listing: listingUrl, posts: items.length, new: todo.length, created: results.filter((r) => r.action === "created").length };
+}
+
 const workflow = defineDurable({
 	name: "product-changelogs-rss",
 	inputSchema: InputSchema,
@@ -369,6 +461,20 @@ const workflow = defineDurable({
 				updated: count("updated"),
 				skipped: todo.length - count("created") - count("updated"),
 			};
+		}
+
+		// A feed item always carries feed_url, so this is the schedule tick or a
+		// manual { scrape_listings: true }. Anything else is refused, not scraped.
+		if (!input.feed_url) {
+			const isTick = typeof (rawInput as any)?.id === "string" && /^\d{4}-\d{2}-\d{2}T/.test((rawInput as any).id);
+			if (!isTick && input.scrape_listings !== true) {
+				throw new Error(`Unrecognised input (no feed_url, not a schedule tick): ${JSON.stringify(rawInput).slice(0, 300)}`);
+			}
+			const results: Record<string, unknown>[] = [];
+			for (const [listingUrl, feed] of Object.entries(LISTINGS)) {
+				results.push(await scrapeListing(ctx, listingUrl, feed));
+			}
+			return { listings: results };
 		}
 
 		const feed = FEEDS[input.feed_url ?? ""];

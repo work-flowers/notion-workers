@@ -18,6 +18,7 @@ logo as the page icon.
 | Notion API | `developers.notion.com/page/changelog/rss.xml` | `mintlify`: that date's section of the `.md` page | `notion-api:<ISO date>` |
 | Lovable | `docs.lovable.dev/changelog/rss.xml` | `mintlify` | `lovable:<ISO date>` |
 | Notion | `www.notion.com/releases/rss.xml` | `page`: the release page via Zapier's Web Parser (markdown) | `notion:releases/<date>` |
+| Claude | none: `claude.com/changelog` listing, scraped daily (see below) | `page`, cut before the post page's "Earlier updates" feed | `claude:changelog/<slug>` |
 
 The trigger is RSS by Zapier **New Items in Multiple Feeds** (up to 10 URLs).
 For each item the workflow builds the body (per the feed's `body.kind`),
@@ -30,6 +31,27 @@ writing an empty page, when the content can't be found.
 - **`page`** is the generic default for any other feed: one RSS item per page,
   body from Web Parser, with the lead image put first, relative links made
   absolute, and lines matching the feed's `strip` patterns dropped.
+
+## Changelogs without a feed (`LISTINGS`)
+
+`claude.com/changelog` has no RSS feed (none linked, and the usual paths
+404) and no `.md` twin, so it can't go through the RSS trigger. It sits in
+`LISTINGS` instead, and a **second deployment of the same source** runs it on
+a Schedule by Zapier `everyDay` trigger. Each run fetches the listing page
+(its latest 20 posts, each an `<article>` with a date and a link), asks
+Notion in one query which of those Keys already exist, and writes the rest
+exactly like a `page` feed item. A run with nothing new costs 2 tasks (the
+listing fetch and the Key query), so about 60 a month; each new post adds
+the usual per-item calls.
+
+- The listing deployment is told apart by its input: feed items always carry
+  `feed_url`; the schedule tick carries an RFC 3339 `id`; a manual run passes
+  `{ "scrape_listings": true }`. Any other input throws rather than scraping.
+- A listing that parses to zero posts throws, since that means the markup
+  changed (the class names are hashed, so the parser keys on `<article>`,
+  the date text and the `<h2><a href>` only).
+- The first run writes all 20 posts on the listing, which is the backfill.
+  Older posts (about 270 in the sitemap) are not backfilled.
 
 ## Adding a feed
 
