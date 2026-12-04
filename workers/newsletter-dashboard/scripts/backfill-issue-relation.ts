@@ -70,14 +70,24 @@ async function notion(path: string, init?: RequestInit): Promise<any> {
 	return response.json()
 }
 
-/** Every page in a data source, following pagination. */
-async function queryAll(dataSourceId: string): Promise<NotionPage[]> {
+/**
+ * Every page in a data source, following pagination. `properties` lists every
+ * property read from the results: from Notion-Version 2026-12-01 a query
+ * returns only the title unless properties are listed.
+ */
+async function queryAll(
+	dataSourceId: string,
+	properties: readonly string[],
+): Promise<NotionPage[]> {
+	const query = properties
+		.map((p) => `filter_properties=${encodeURIComponent(p)}`)
+		.join("&")
 	const pages: NotionPage[] = []
 	let cursor: string | undefined
 	do {
 		const body: Record<string, unknown> = { page_size: 100 }
 		if (cursor) body.start_cursor = cursor
-		const result = await notion(`/data_sources/${dataSourceId}/query`, {
+		const result = await notion(`/data_sources/${dataSourceId}/query?${query}`, {
 			method: "POST",
 			body: JSON.stringify(body),
 		})
@@ -125,8 +135,8 @@ async function main() {
 	}
 
 	const [analytics, issues] = await Promise.all([
-		queryAll(ANALYTICS_DS),
-		queryAll(ISSUES_DS),
+		queryAll(ANALYTICS_DS, ["Subject", "Email ID", RELATION_PROPERTY]),
+		queryAll(ISSUES_DS, ["Buttondown ID"]),
 	])
 
 	// Buttondown id → issue page. Later duplicates would be ambiguous, so flag them.

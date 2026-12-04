@@ -18,6 +18,12 @@ export type NotionQueryParams = {
 	start_cursor?: string;
 	page_size?: number;
 	filter?: unknown;
+	/**
+	 * Every property read from the results, sent as `filter_properties`. From
+	 * Notion-Version 2026-12-01 a query returns only the title unless properties
+	 * are listed, and an unlisted one reads back as absent rather than an error.
+	 */
+	filter_properties: readonly string[];
 };
 
 export type NotionPage = {
@@ -75,9 +81,11 @@ async function notionFetch<T>(
 export function getNotion(pacer?: Pacer): NotionClient {
 	return {
 		dataSources: {
-			query: ({ data_source_id, ...body }) =>
+			query: ({ data_source_id, filter_properties, ...body }) =>
 				notionFetch<NotionQueryResponse>(
-					`data_sources/${data_source_id}/query`,
+					`data_sources/${data_source_id}/query?${filter_properties
+						.map((p) => `filter_properties=${encodeURIComponent(p)}`)
+						.join("&")}`,
 					{ method: "POST", body },
 					pacer,
 				),

@@ -221,7 +221,9 @@ async function allPages(): Promise<any[]> {
 	const pages: any[] = [];
 	let cursor: string | undefined;
 	do {
-		const page = await notion(`/data_sources/${DATA_SOURCE_ID}/query`, {
+		// Key and Product are the only properties read; from Notion-Version
+		// 2026-12-01 an unlisted property reads back as absent.
+		const page = await notion(`/data_sources/${DATA_SOURCE_ID}/query?filter_properties=Key&filter_properties=Product`, {
 			page_size: 100,
 			...(cursor ? { start_cursor: cursor } : {}),
 		});

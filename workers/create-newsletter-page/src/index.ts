@@ -187,7 +187,8 @@ async function findExistingNewsletter(
 	const result = await notionRequest<QueryResult>(
 		token,
 		"POST",
-		`/data_sources/${NEWSLETTER_DATA_SOURCE_ID}/query`,
+		// Only the page id is used, so only the title comes back.
+		`/data_sources/${NEWSLETTER_DATA_SOURCE_ID}/query?filter_properties=title`,
 		{
 			filter: {
 				property: BLOG_RELATION_PROP,
