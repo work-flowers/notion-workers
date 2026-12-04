@@ -9,8 +9,8 @@ otherwise — the published alpha overview is out of date in at least one place
 **The alpha makes breaking changes.** A deployed block can stop working until it
 is rebuilt against a newer SDK. Notion says so in the block's own config panel.
 
-**Pin `@notionhq/custom-blocks` to an exact version** (currently `0.6.0`, since
-2026-11-23) in every block worker, for the same reason `@notionhq/workers` is
+**Pin `@notionhq/custom-blocks` to an exact version** (currently `0.8.0`, since
+2026-12-04) in every block worker, for the same reason `@notionhq/workers` is
 pinned: the cloud build runs its own `npm install` in the worker directory, so a
 caret range means production builds against whatever is latest while the repo
 typechecks against the root lockfile. Until 2026-09-15 all three blocks carried
@@ -109,6 +109,56 @@ blocks absorbed it:
 - **Stricter at runtime.** Queries time out after 30 s, and a filter naming a
   select/status option the bound schema doesn't contain now fails the whole
   query up front instead of matching nothing.
+
+## The 0.8 API (migrated 2026-12-04)
+
+Notion made 0.8.0 mandatory from 2026-12-04 12:00 PT, announced the day
+before. Every block moved in one PR. `@notionhq/workers` stayed at `0.8.12`:
+none of the blocks needs 0.9's `pages` (named page keys) or `grants`, and a
+0.8.12 manifest is a strict subset of 0.9's, so the bump with its schema-change
+hazard (root `CLAUDE.md`) wasn't taken on under the deadline. A block with no
+`grants` loads as a legacy block, without a viewer approval prompt.
+
+What changed, and how the shared adapter (`src/notion.ts` + `src/notion-rows.ts`,
+still byte-identical in every block) absorbed it:
+
+- **camelCase values.** Reads and writes use `richText`, `phoneNumber`,
+  `multiSelect`, `plainText`, `timeZone`, `createdTime`, `uniqueId`, … Writes
+  with the old snake_case keys are rejected by the SDK before dispatch. Filters
+  too: `onOrAfter`, `doesNotEqual`, `isEmpty`.
+- **No `data.properties`.** Use `data.getPropertiesById()` /
+  `getPropertiesByKey()`. **Properties are no longer keyed by display name
+  anywhere**, which is what `crm-deal-desk`'s linked pages relied on.
+- **Column permissions.** A column hidden from the viewer is omitted, so it
+  reads as an unmapped key. A visible but unreadable one has `restricted:
+  true`. The adapter flattens it to `undefined`, lists its key in
+  `row.restrictedKeys`, and `row.update` drops writes to it (the host refuses
+  them).
+- **Page references.** `page.getKey()` and `data.pageKey` are gone; read
+  `page.target.pageId` (rows and created pages; `pageIdOf()` in the adapter
+  normalises it to the dashed form). `NotionPage.fromKey()` now takes only page
+  keys declared under `pages` in the manifest. `NotionPage.fromId(id)` resolves
+  only pages covered by a binding: a bound page and its descendants, or the
+  rows of a bound data source. A row of a bound source reads best through
+  `NotionDataSource.fromKey(key).page(id)`, which also maps its keys.
+- **The containing page has no id.** `useContainingPage()` returns a reference
+  whose target is `{ type: "containing_page" }`. `useContainingPageId()` in the
+  adapter reads it from the page snapshot's `url`.
+- **Result shapes.** No more `.value`: `useContainingPage()` and
+  `source.subscribe()` put fields beside `status` (`type: "available" |
+  "not_bound" | "unavailable" | "loading"`), user field reads return `{ status,
+  name }` etc., `listUsers` returns `users: [{ user, data }]`, `nextCursor`,
+  `hasMore`. `includeEmail: true` fails the whole page when the viewer lacks
+  email access; `stage-gate` retries without it.
+- **Query snapshots** carry `status`, `items`, `hasMore` at the top level and no
+  `propertyIdsByKey`; the adapter takes the mapping from the source's
+  `getPropertiesByKey()`. Queries default to `archiveStatus: "active"`.
+- **`<NotionTokenScope>` is gone.** The SDK sets `data-display-mode` and the
+  NDS class on the document root itself.
+- **Relation filters now exist** (`relation: { contains: pageId }`), which
+  could replace `crm-deal-desk`'s per-id reads of linked pages. Not done yet.
+- Timestamp sorts need a real Created time column; `propertyId: "created_time"`
+  is rejected (the CRM block already falls back).
 
 ## Project shape
 

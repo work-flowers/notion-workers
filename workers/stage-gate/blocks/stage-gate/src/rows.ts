@@ -68,7 +68,7 @@ export function toDeliverable(row: Row): Deliverable {
 
 const richText = (text: string) => ({
 	type: "rich_text" as const,
-	rich_text: [{ type: "text" as const, text: { content: text } }],
+	richText: [{ type: "text" as const, text: { content: text } }],
 })
 
 /**

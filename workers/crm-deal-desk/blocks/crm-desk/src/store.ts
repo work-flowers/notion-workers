@@ -19,7 +19,8 @@ export type PageFetchResult =
 	| { status: "success"; page: PageLike }
 	| { status: "error"; message: string }
 
-export type PageFetcher = (id: string) => Promise<PageFetchResult>
+/** `kind` says which source the page belongs to, so 0.8 can read it through that binding. */
+export type PageFetcher = (id: string, kind?: LinkedKind) => Promise<PageFetchResult>
 
 export type UserSummary = {
 	id: string

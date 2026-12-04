@@ -137,7 +137,7 @@ test("writes: assigning links the Team row; Overflow clears it; the person panel
 		string,
 		unknown
 	>
-	assert.deepEqual(row.roles, { type: "multi_select", multi_select: [{ name: "Editor" }, { name: "Designer" }] })
+	assert.deepEqual(row.roles, { type: "multi_select", multiSelect: [{ name: "Editor" }, { name: "Designer" }] })
 	assert.deepEqual(row.team, { type: "select", select: null })
 	assert.deepEqual(row.capacity, { type: "number", number: 28 })
 })

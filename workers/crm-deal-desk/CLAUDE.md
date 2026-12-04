@@ -8,6 +8,17 @@ block-vs-view placement, manifest binding, filter/sort support, what the
 sandbox forbids — lives in [`docs/custom-blocks.md`](../../docs/custom-blocks.md).**
 Read that first; this file records only what is specific to *this* block.
 
+## custom-blocks 0.8 (2026-12-04)
+
+0.8 reads only pages a binding covers, and no longer keys a page's properties
+by display name. `getPage` (`index.tsx`) therefore reads a linked note or email
+through its own source, `NotionDataSource.fromKey("meetingNotes" | "emails")
+.page(id)`, and falls back to `NotionPage.fromId(id)`; `toPageLikeProperties`
+(`linked.ts`) files the keyed values under the live CRM names so `toLinkedRecord`
+is unchanged. **So the `meetingNotes` and `emails` bindings are now required
+for the linked panels**, not just a cache: unbound, a linked page outside every
+binding answers `page_unavailable` and its panel shows it as failed.
+
 ## custom-blocks 0.6 (2026-11-23)
 
 The block was migrated from 0.1.44 to 0.6.0 (TKT-1072); the general mapping is

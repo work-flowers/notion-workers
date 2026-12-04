@@ -93,8 +93,9 @@ block reads them per record instead: `pages.get` on each relation id, newest
 end first, 30 per batch, 4 in flight, 8 s timeout, memoised for the life of
 the sandbox. The optional bindings sort each database newest-first and hold
 the 999 most recent rows as a warm cache, so recent activity paints instantly
-and only older ids cost a fetch. Leave them unbound and everything goes
-through `pages.get`.
+and only older ids cost a fetch. **Since custom-blocks 0.8 (2026-12-04) they
+are required for the linked panels**: a block may only read pages its bindings
+cover, so an older linked page is read through the same binding.
 
 ### How the other windows use filter and sort
 
