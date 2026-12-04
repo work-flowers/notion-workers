@@ -156,6 +156,69 @@ function emailOf(prop: PagePropertyLike | undefined): string | null {
 }
 
 // ---------------------------------------------------------------------------
+// custom-blocks 0.8 page snapshot → public-API page shape
+// ---------------------------------------------------------------------------
+
+/** The manifest key → `NAMES` field the linked sources declare (`src/index.ts`). */
+const KEY_FIELDS: Record<LinkedKind, Record<string, keyof (typeof NAMES)[LinkedKind]>> = {
+	meetingNote: { title: "title", date: "date", type: "subtitle", summary: "summary" },
+	email: { title: "title", date: "date", from: "subtitle", summary: "summary" },
+}
+
+/** The subset of a 0.8 typed property value this module converts. */
+export type SnapshotProperty = { type: string; restricted?: boolean; [key: string]: unknown }
+
+/**
+ * 0.8 page snapshot properties → the public-API shape `toLinkedRecord` reads.
+ *
+ * 0.8 no longer keys a page's properties by display name: they come by raw id,
+ * and by manifest key when the page was read through its source binding. Keyed
+ * values are filed under the live CRM names in `NAMES`; the rest stay under
+ * their ids, where `toLinkedRecord`'s by-type fallbacks still find them.
+ * Restricted values (column permissions) are left out, so they render blank.
+ */
+export function toPageLikeProperties(
+	byId: Readonly<Record<string, SnapshotProperty | undefined>>,
+	byKey: Readonly<Record<string, SnapshotProperty | undefined>>,
+	kind: LinkedKind,
+): PageLike["properties"] {
+	const out: PageLike["properties"] = {}
+	const keyedIds = new Set<string>()
+	for (const [key, value] of Object.entries(byKey)) {
+		const field = KEY_FIELDS[kind][key]
+		if (!value || value.restricted === true || field === undefined) continue
+		out[NAMES[kind][field]] = toPublicShape(value)
+		if (typeof value.id === "string") keyedIds.add(value.id)
+	}
+	for (const [id, value] of Object.entries(byId)) {
+		if (!value || value.restricted === true || keyedIds.has(id)) continue
+		out[id] = toPublicShape(value)
+	}
+	return out
+}
+
+function publicText(items: unknown): { plain_text: string }[] {
+	if (!Array.isArray(items)) return []
+	return items.map((item) => {
+		const i = (item ?? {}) as { plainText?: unknown; text?: { content?: unknown } }
+		const text = typeof i.plainText === "string" ? i.plainText : typeof i.text?.content === "string" ? i.text.content : ""
+		return { plain_text: text }
+	})
+}
+
+function toPublicShape(value: SnapshotProperty): PagePropertyLike {
+	switch (value.type) {
+		case "title":
+			return { type: "title", title: publicText(value.title) }
+		case "rich_text":
+			return { type: "rich_text", rich_text: publicText(value.richText) }
+		default:
+			// date ({ start }), select/status ({ name }) and email (string) read the same in both shapes.
+			return value
+	}
+}
+
+// ---------------------------------------------------------------------------
 // Data-source row shape (useDataSource, optional cache bindings)
 // ---------------------------------------------------------------------------
 

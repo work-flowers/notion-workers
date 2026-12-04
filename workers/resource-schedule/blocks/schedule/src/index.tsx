@@ -1,13 +1,13 @@
 import "@notionhq/custom-blocks/nds.css"
 
 import { createPage } from "@notionhq/custom-blocks/pages"
-import { NotionCustomBlock, NotionTokenScope, useTheme } from "@notionhq/custom-blocks/react"
+import { NotionCustomBlock, useTheme } from "@notionhq/custom-blocks/react"
 import { StrictMode, useMemo, useState, type ReactNode } from "react"
 import ReactDOM from "react-dom/client"
 
 import { App } from "./App.tsx"
 import { useMockStore } from "./mock.ts"
-import { useDataSource, type Row } from "./notion.ts"
+import { pageIdOf, useDataSource, type Row } from "./notion.ts"
 import { sortPeople } from "./model.ts"
 import {
 	bindingProblems,
@@ -132,7 +132,7 @@ function useNotionStore(): Store {
 					}),
 				)
 				if (created.status === "error") return { ok: false, message: created.error.message }
-				const jobId = created.page?.getKey()
+				const jobId = pageIdOf(created.page)
 				if (jobId === undefined) return { ok: false, message: "Notion created the job but returned no id." }
 				for (const r of j.rounds) {
 					const b = await settle(
@@ -191,9 +191,7 @@ function NotionRoot() {
 				</Shell>
 			)}
 		>
-			<NotionTokenScope>
-				<NotionSchedule />
-			</NotionTokenScope>
+			<NotionSchedule />
 		</NotionCustomBlock>
 	)
 }

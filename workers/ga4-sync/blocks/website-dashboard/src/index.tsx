@@ -1,5 +1,5 @@
 import "@notionhq/custom-blocks/nds.css"
-import { NotionCustomBlock, NotionTokenScope, useTheme } from "@notionhq/custom-blocks/react"
+import { NotionCustomBlock, useTheme } from "@notionhq/custom-blocks/react"
 import { StrictMode, useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import ReactDOM from "react-dom/client"
 
@@ -86,8 +86,8 @@ function useDateWindow(key: string, from: string, to: string, sortKey: string) {
 				: {
 						filter: {
 							and: [
-								{ key: "day", date: { on_or_after: from } },
-								{ key: "day", date: { on_or_before: to } },
+								{ key: "day", date: { onOrAfter: from } },
+								{ key: "day", date: { onOrBefore: to } },
 							],
 						},
 					}),
@@ -322,9 +322,7 @@ function NotionRoot() {
 				</Shell>
 			)}
 		>
-			<NotionTokenScope>
-				<Dashboard />
-			</NotionTokenScope>
+			<Dashboard />
 		</NotionCustomBlock>
 	)
 }

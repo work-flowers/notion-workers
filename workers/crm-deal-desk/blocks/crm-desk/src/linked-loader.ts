@@ -79,7 +79,7 @@ function fetchOne(id: string, kind: LinkedKind, fetcher: PageFetcher): Promise<L
 	const cached = memo.get(id)
 	if (cached !== undefined) return cached
 
-	const promise: Promise<Loaded> = withTimeout(fetcher(id), FETCH_TIMEOUT_MS, "pages.get")
+	const promise: Promise<Loaded> = withTimeout(fetcher(id, kind), FETCH_TIMEOUT_MS, "pages.get")
 		.then((result): Loaded => {
 			if (result.status === "error") {
 				return { ok: false, failure: { id, kind, error: result.message } }

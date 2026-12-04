@@ -117,7 +117,7 @@ export function optionNames(schema: PropertySchema | undefined): string[] {
 // ---------------------------------------------------------------------------
 
 function text(content: string | null) {
-	return { type: "rich_text" as const, rich_text: content ? [{ type: "text" as const, text: { content } }] : [] }
+	return { type: "rich_text" as const, richText: content ? [{ type: "text" as const, text: { content } }] : [] }
 }
 
 function dates(start: string | null, end: string | null) {
@@ -146,7 +146,7 @@ export function bookingProperties(d: BookingDraft): NotionPagePropertyInputMap {
 export function personProperties(p: PersonProfile): NotionPagePropertyInputMap {
 	return {
 		name: { type: "title", title: [{ type: "text", text: { content: p.name } }] },
-		roles: { type: "multi_select", multi_select: p.roles.map((name) => ({ name })) },
+		roles: { type: "multi_select", multiSelect: p.roles.map((name) => ({ name })) },
 		team: { type: "select", select: p.team ? { name: p.team } : null },
 		capacity: { type: "number", number: p.weeklyCapacity },
 	} as NotionPagePropertyInputMap

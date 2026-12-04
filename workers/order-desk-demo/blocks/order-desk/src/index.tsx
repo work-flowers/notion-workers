@@ -1,13 +1,13 @@
 import "@notionhq/custom-blocks/nds.css"
 
 import { createPage } from "@notionhq/custom-blocks/pages"
-import { NotionCustomBlock, NotionTokenScope, useTheme } from "@notionhq/custom-blocks/react"
+import { NotionCustomBlock, useTheme } from "@notionhq/custom-blocks/react"
 import { StrictMode, useMemo, type ReactNode } from "react"
 import ReactDOM from "react-dom/client"
 
 import { App } from "./App.tsx"
 import { useMockStore } from "./mock.ts"
-import { useDataSource, type Row } from "./notion.ts"
+import { pageIdOf, useDataSource, type Row } from "./notion.ts"
 import {
 	bindingProblems,
 	lineProperties,
@@ -119,8 +119,9 @@ function useNotionStore(): Store {
 						}),
 					)
 					if (created.status === "error") return { ok: false, message: created.error.message }
-					if (created.page === undefined) return { ok: false, message: "Notion created the order but returned no id." }
-					id = created.page.getKey()
+					const createdId = pageIdOf(created.page)
+					if (createdId === undefined) return { ok: false, message: "Notion created the order but returned no id." }
+					id = createdId
 				} else {
 					const row = orderRows.get(id)
 					if (row === undefined) return { ok: false, message: "That order is no longer loaded. Reload the block." }
@@ -142,7 +143,8 @@ function useNotionStore(): Store {
 						if (d.removed) continue
 						const created = await settle(createPage({ parent: { type: "data_source_key", dataSourceKey: "lines" }, properties }))
 						if (created.status === "error") return { ok: false, message: `Order saved, but a line failed: ${created.error.message}` }
-						if (created.page !== undefined) lineIds[d.id] = created.page.getKey()
+						const lineId = pageIdOf(created.page)
+						if (lineId !== undefined) lineIds[d.id] = lineId
 						continue
 					}
 					const row = lineRows.get(d.id)
@@ -203,9 +205,7 @@ function NotionRoot() {
 				</Shell>
 			)}
 		>
-			<NotionTokenScope>
-				<NotionDesk />
-			</NotionTokenScope>
+			<NotionDesk />
 		</NotionCustomBlock>
 	)
 }

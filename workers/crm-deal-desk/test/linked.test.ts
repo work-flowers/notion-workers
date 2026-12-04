@@ -10,6 +10,7 @@ import {
 	sortNewestFirst,
 	toLinkedRecord,
 	toLinkedRecordFromRow,
+	toPageLikeProperties,
 } from "../blocks/crm-desk/src/linked.ts"
 import { runPool, withTimeout } from "../blocks/crm-desk/src/linked-loader.ts"
 import { MOCK_COMPANIES, MOCK_CONTACTS, MOCK_DEALS } from "../blocks/crm-desk/src/mock.ts"
@@ -203,5 +204,40 @@ describe("mock-linked fixture", () => {
 		for (const match of haystack.matchAll(/[a-z0-9.+-]+@([a-z0-9.-]+)/g)) {
 			assert(match[1]!.endsWith(".example"), match[0])
 		}
+	})
+})
+
+describe("toPageLikeProperties (custom-blocks 0.8 snapshots)", () => {
+	const byId = {
+		title: { id: "title", type: "title", title: [{ plainText: "Kick-off" }] },
+		d1: { id: "d1", type: "date", date: { start: "2026-12-01" } },
+		s1: { id: "s1", type: "rich_text", richText: [{ plainText: "Agreed scope" }] },
+		t1: { id: "t1", type: "select", select: { name: "Discovery" } },
+		x1: { id: "x1", type: "rich_text", richText: [], restricted: true },
+	}
+
+	it("files keyed values under the live CRM names, so toLinkedRecord reads them", () => {
+		const properties = toPageLikeProperties(
+			byId,
+			{ title: byId.title, date: byId.d1, summary: byId.s1, type: byId.t1 },
+			"meetingNote",
+		)
+		const record = toLinkedRecord({ id: "p1", properties }, "meetingNote")
+		assert.deepEqual(record, {
+			id: "p1",
+			kind: "meetingNote",
+			title: "Kick-off",
+			date: "2026-12-01",
+			subtitle: "Discovery",
+			summary: "Agreed scope",
+		})
+		assert.equal(properties.x1, undefined, "restricted values are left out")
+	})
+
+	it("falls back to by-type lookups when the page came without key mapping", () => {
+		const record = toLinkedRecord({ id: "p1", properties: toPageLikeProperties(byId, {}, "meetingNote") }, "meetingNote")
+		assert.equal(record.title, "Kick-off")
+		assert.equal(record.date, "2026-12-01")
+		assert.equal(record.subtitle, "Discovery")
 	})
 })

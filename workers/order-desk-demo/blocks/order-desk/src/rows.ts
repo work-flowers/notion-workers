@@ -142,7 +142,7 @@ const select = (name: string | null) => ({ type: "select" as const, select: name
 const title = (text: string) => ({ type: "title" as const, title: [{ type: "text" as const, text: { content: text } }] })
 const richText = (text: string | null) => ({
 	type: "rich_text" as const,
-	rich_text: text === null ? [] : [{ type: "text" as const, text: { content: text } }],
+	richText: text === null ? [] : [{ type: "text" as const, text: { content: text } }],
 })
 
 /** The fields the sheet owns. Stage is written only on create (as Draft) and by moves. */

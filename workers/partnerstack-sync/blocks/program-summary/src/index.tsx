@@ -1,11 +1,11 @@
 import "@notionhq/custom-blocks/nds.css"
-import { NotionCustomBlock, NotionTokenScope, useContainingPage, useTheme } from "@notionhq/custom-blocks/react"
+import { NotionCustomBlock, useTheme } from "@notionhq/custom-blocks/react"
 import { StrictMode, useMemo, type ReactNode } from "react"
 import ReactDOM from "react-dom/client"
 
 import { summarize } from "./aggregate.ts"
 import { App, type AppProps } from "./App.tsx"
-import { useDataSource, type DataSourceView } from "./notion.ts"
+import { useContainingPageId, useDataSource, type DataSourceView } from "./notion.ts"
 import { toPayoutRow, toProgramRow, toRewardRow } from "./rows.ts"
 import "./block.css"
 
@@ -31,9 +31,7 @@ function missing(label: string, ds: DataSourceView, required: string[]): string[
 
 function Block() {
 	const theme = useTheme()
-	const containing = useContainingPage()
-	const pageId =
-		containing.status === "success" && containing.value.type === "page" ? containing.value.page.getKey() : null
+	const pageId = useContainingPageId()
 	const programs = useDataSource("programs", QUERY)
 	const rewards = useDataSource("rewards", QUERY)
 	const payouts = useDataSource("payouts", QUERY)
@@ -100,9 +98,7 @@ if (isMock) {
 					</Shell>
 				)}
 			>
-				<NotionTokenScope>
-					<Block />
-				</NotionTokenScope>
+				<Block />
 			</NotionCustomBlock>
 		</StrictMode>,
 	)

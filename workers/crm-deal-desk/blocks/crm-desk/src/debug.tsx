@@ -12,7 +12,7 @@ import { useState } from "react"
 
 import type { DataSourceView } from "./notion.ts"
 import { asRelationIds } from "./rows.ts"
-import type { PageFetchResult } from "./store.ts"
+import type { PageFetcher, PageFetchResult } from "./store.ts"
 
 type Sources = Record<string, DataSourceView>
 
@@ -23,7 +23,7 @@ export function DebugPanel({
 }: {
 	open: boolean
 	sources: Sources
-	getPage: (id: string) => Promise<PageFetchResult>
+	getPage: PageFetcher
 }) {
 	const [probe, setProbe] = useState<string>("")
 
@@ -34,9 +34,9 @@ export function DebugPanel({
 		const noteId = company ? asRelationIds(company.propertiesByKey.meetingNotes)[0] : undefined
 		const emailId = company ? asRelationIds(company.propertiesByKey.emails)[0] : undefined
 		const out: string[] = []
-		for (const [label, id] of [
-			["meeting note", noteId],
-			["email", emailId],
+		for (const [label, id, kind] of [
+			["meeting note", noteId, "meetingNote"],
+			["email", emailId, "email"],
 		] as const) {
 			if (id === undefined) {
 				out.push(`${label}: no id to probe`)
@@ -44,7 +44,7 @@ export function DebugPanel({
 			}
 			const started = Date.now()
 			const result = await Promise.race([
-				getPage(id),
+				getPage(id, kind),
 				new Promise<PageFetchResult>((resolve) =>
 					setTimeout(() => resolve({ status: "error", message: "timed out (8 s)" }), 8000),
 				),

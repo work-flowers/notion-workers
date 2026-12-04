@@ -1,13 +1,13 @@
 import "@notionhq/custom-blocks/nds.css"
 import { createPage } from "@notionhq/custom-blocks/pages"
-import { NotionCustomBlock, NotionTokenScope, useContainingPage, useTheme } from "@notionhq/custom-blocks/react"
+import { NotionCustomBlock, useTheme } from "@notionhq/custom-blocks/react"
 import { listUsers } from "@notionhq/custom-blocks/users"
 import { StrictMode, useEffect, useMemo, useState } from "react"
 import ReactDOM from "react-dom/client"
 
 import { App } from "./App.tsx"
 import { MOCK_PROJECT_IDS, useMockStore } from "./mock.ts"
-import { useDataSource, type Row } from "./notion.ts"
+import { pageIdOf, useContainingPageId, useDataSource, type Row } from "./notion.ts"
 import {
 	bindingProblems,
 	newItemProperties,
@@ -51,17 +51,25 @@ function usePeople(): Person[] {
 		async function load() {
 			const found: Person[] = []
 			let cursor: string | undefined
+			// Emails only fill in nameless users. They need the viewer's email
+			// access, and without it 0.8 fails the whole page, so fall back to
+			// public profiles the first time that happens.
+			let withEmail = true
 			for (let page = 0; page < 10; page++) {
-				const result = await Promise.race([
-					listUsers({ pageSize: 100, ...(cursor ? { startCursor: cursor } : {}) }),
-					new Promise<null>((r) => setTimeout(() => r(null), 10_000)),
-				])
-				if (!result || result.status === "error") break
-				for (const u of result.list.results) {
-					found.push({ id: u.id, name: u.name ?? u.person.email, email: u.person.email ?? null })
+				const args = { pageSize: 100, ...(cursor ? { startCursor: cursor } : {}) }
+				const timeout = new Promise<null>((r) => setTimeout(() => r(null), 10_000))
+				let result = await Promise.race([withEmail ? listUsers({ ...args, includeEmail: true }) : listUsers(args), timeout])
+				if (result?.status === "error" && withEmail) {
+					withEmail = false
+					result = await Promise.race([listUsers(args), timeout])
 				}
-				if (!result.list.hasMore || !result.list.nextCursor) break
-				cursor = result.list.nextCursor
+				if (!result || result.status === "error") break
+				for (const { data } of result.users) {
+					const email = "email" in data && typeof data.email === "string" ? data.email : null
+					found.push({ id: data.id, name: data.name ?? email ?? "Unnamed user", email })
+				}
+				if (!result.hasMore || !result.nextCursor) break
+				cursor = result.nextCursor
 			}
 			if (!cancelled) setPeople(found.sort((a, b) => a.name.localeCompare(b.name)))
 		}
@@ -124,7 +132,9 @@ function useNotionStore(): Store {
 					parent: { type: "data_source_key", dataSourceKey: "projects" },
 					properties: onlyBound(newProjectProperties(name, details), projects.propertyIdsByKey),
 				})
-				return result.status === "success" ? { ok: true, id: result.page.getKey() } : failed(result.error.message)
+				if (result.status === "error") return failed(result.error.message)
+				const id = pageIdOf(result.page)
+				return id === undefined ? failed("Notion created the project but returned no id") : { ok: true, id }
 			},
 
 			// Sequential, so a failure part-way leaves a prefix of the checklist
@@ -148,9 +158,8 @@ function useNotionStore(): Store {
 
 function NotionGate() {
 	const theme = useTheme()
-	const page = useContainingPage()
 	const store = useNotionStore()
-	const contextProjectId = page.status === "success" && page.value.type === "page" ? page.value.page.getKey() : null
+	const contextProjectId = useContainingPageId()
 	return (
 		<Shell theme={theme}>
 			<App store={store} contextProjectId={contextProjectId} />
@@ -182,9 +191,7 @@ function NotionRoot() {
 				</Shell>
 			)}
 		>
-			<NotionTokenScope>
-				<NotionGate />
-			</NotionTokenScope>
+			<NotionGate />
 		</NotionCustomBlock>
 	)
 }

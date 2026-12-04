@@ -1,5 +1,5 @@
 import "@notionhq/custom-blocks/nds.css"
-import { NotionCustomBlock, NotionTokenScope, useTheme } from "@notionhq/custom-blocks/react"
+import { NotionCustomBlock, useTheme } from "@notionhq/custom-blocks/react"
 import { StrictMode } from "react"
 import ReactDOM from "react-dom/client"
 
@@ -96,9 +96,7 @@ function NotionRoot() {
 				</Shell>
 			)}
 		>
-			<NotionTokenScope>
-				<Dashboard />
-			</NotionTokenScope>
+			<Dashboard />
 		</NotionCustomBlock>
 	)
 }

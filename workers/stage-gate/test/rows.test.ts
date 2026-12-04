@@ -8,7 +8,7 @@ test("a new project starts in the first phase and omits blank details", () => {
 	const p = newProjectProperties("Vehicle Platform D", { make: " Demo Motors ", model: "", variant: "Dual cab · 4x4" })
 	assert.deepEqual(Object.keys(p).sort(), ["make", "name", "phase", "variant"])
 	assert.deepEqual(p.phase, { type: "status", status: { name: PHASES[0].name } })
-	assert.deepEqual(p.make, { type: "rich_text", rich_text: [{ type: "text", text: { content: "Demo Motors" } }] })
+	assert.deepEqual(p.make, { type: "rich_text", richText: [{ type: "text", text: { content: "Demo Motors" } }] })
 })
 
 test("unmapped detail keys are dropped before writing", () => {

@@ -188,7 +188,7 @@ function title(text: string) {
 function richText(text: string | null) {
 	return {
 		type: "rich_text" as const,
-		rich_text: text === null ? [] : [{ type: "text", text: { content: text } }],
+		richText: text === null ? [] : [{ type: "text", text: { content: text } }],
 	}
 }
 
@@ -226,7 +226,7 @@ export function toContactProperties(draft: ContactDraft): NotionPagePropertyInpu
 		lastName: richText(draft.lastName),
 		jobTitle: richText(draft.jobTitle),
 		email: { type: "email", email: draft.email },
-		phone: { type: "phone_number", phone_number: draft.phone },
+		phone: { type: "phone_number", phoneNumber: draft.phone },
 		linkedin: { type: "url", url: draft.linkedin },
 		note: richText(draft.note),
 		leadSource: select(draft.leadSource),

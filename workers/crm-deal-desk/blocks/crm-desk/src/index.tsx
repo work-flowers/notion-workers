@@ -5,7 +5,8 @@ import "@fontsource/jetbrains-mono/400.css"
 import "@fontsource/jetbrains-mono/500.css"
 
 import type { NotionDataSourceFilter } from "@notionhq/custom-blocks/data-sources"
-import { createPage, NotionPage, type NotionPageData } from "@notionhq/custom-blocks/pages"
+import { NotionDataSource } from "@notionhq/custom-blocks/data-sources"
+import { createPage, NotionPage } from "@notionhq/custom-blocks/pages"
 import { NotionCustomBlock } from "@notionhq/custom-blocks/react"
 import { NotionUser, type NotionUserId } from "@notionhq/custom-blocks/users"
 import { StrictMode, useCallback, useEffect, useMemo, useState } from "react"
@@ -13,7 +14,7 @@ import ReactDOM from "react-dom/client"
 
 import { App } from "./App.tsx"
 import { DebugPanel } from "./debug.tsx"
-import type { PageLike } from "./linked.ts"
+import { toPageLikeProperties, type LinkedKind } from "./linked.ts"
 import {
 	MOCK_COMPANIES,
 	MOCK_CONTACTS,
@@ -23,7 +24,7 @@ import {
 	MOCK_USERS,
 } from "./mock.ts"
 import { MOCK_LINKED_PAGES } from "./mock-linked.ts"
-import { useDataSource, type DataSourceOptions } from "./notion.ts"
+import { normalizePageId, useDataSource, type DataSourceOptions } from "./notion.ts"
 import type { Company, CompanyDraft, Contact, ContactDraft } from "./records.ts"
 import {
 	onlyBound,
@@ -89,6 +90,9 @@ const COMPANIES_QUERY = {
 const PROBE_QUERY = { limit: 1 }
 
 type Query = DataSourceOptions
+
+/** The optional cache source each kind of linked page lives in (`src/index.ts`). */
+const LINKED_SOURCE_KEYS: Record<LinkedKind, string> = { meetingNote: "meetingNotes", email: "emails" }
 
 /**
  * A 999-row window sorted newest-created first — when the host lets us.
@@ -166,16 +170,20 @@ function CrmDesk() {
 	const meetingNotes = useDataSource("meetingNotes", CACHE_QUERY)
 	const emails = useDataSource("emails", CACHE_QUERY)
 
-	const getPage = useCallback(async (id: string): Promise<PageFetchResult> => {
-		// An unbound reference: `properties` is keyed by display name, values
-		// carry `type`, which is the shape `toLinkedRecord` reads.
-		const result = await NotionPage.fromKey(id).get()
+	const getPage = useCallback(async (id: string, kind?: LinkedKind): Promise<PageFetchResult> => {
+		// 0.8 reads only pages a binding covers. A linked note or email is a
+		// row of the optional `meetingNotes` / `emails` source, so read it
+		// through that binding (values then also come keyed by manifest key);
+		// by bare id it only resolves if some other binding covers it.
+		const scoped = kind ? await NotionDataSource.fromKey(LINKED_SOURCE_KEYS[kind]).page(id).get() : undefined
+		const result = scoped?.status === "success" ? scoped : await NotionPage.fromId(id).get()
 		if (result.status === "error") return { status: "error", message: result.error.message }
-		const properties: PageLike["properties"] = {}
-		for (const [name, value] of Object.entries(result.page.properties)) {
-			if (value) properties[name] = value
-		}
-		return { status: "success", page: { id: result.page.pageKey, properties } }
+		const properties = toPageLikeProperties(
+			result.data.getPropertiesById(),
+			result.data.getPropertiesByKey(),
+			kind ?? "meetingNote",
+		)
+		return { status: "success", page: { id, properties } }
 	}, [])
 
 	const getUser = useCallback(async (id: string): Promise<UserSummary | null> => {
@@ -185,9 +193,9 @@ function CrmDesk() {
 		if (name.status === "error" && email.status === "error") return null
 		return {
 			id,
-			name: name.status === "success" ? name.value : null,
-			email: email.status === "success" ? email.value : null,
-			avatarUrl: avatarUrl.status === "success" ? avatarUrl.value : null,
+			name: name.status === "success" ? name.name : null,
+			email: email.status === "success" ? email.email : null,
+			avatarUrl: avatarUrl.status === "success" ? avatarUrl.avatarUrl : null,
 		}
 	}, [])
 
@@ -356,14 +364,13 @@ function gone(noun: string): SaveResult {
 	}
 }
 
-/** `createPage` returns a page reference, an update returns the page's data; both carry its id. */
+/** Creates and updates both return the page reference; its target carries the id for rows. */
 function report(
-	result:
-		| { status: "success"; page: NotionPage | NotionPageData }
-		| { status: "error"; error: { message: string } },
+	result: { status: "success"; page: NotionPage } | { status: "error"; error: { message: string } },
 ): SaveResult {
 	if (result.status === "success") {
-		return { ok: true, id: "pageKey" in result.page ? result.page.pageKey : result.page.getKey() }
+		const target = result.page.target
+		return "pageId" in target ? { ok: true, id: normalizePageId(target.pageId) ?? target.pageId } : { ok: true }
 	}
 	return { ok: false, message: result.error.message }
 }
@@ -531,8 +538,8 @@ function NotionRoot() {
 			)}
 		>
 			{/*
-			 * No <NotionTokenScope>: it exists to supply NDS theme tokens, and
-			 * this block styles itself from the workFlowers palette instead.
+			 * No NDS token scope (0.8 dropped <NotionTokenScope> and themes the
+			 * document itself); this block styles itself from the workFlowers palette.
 			 */}
 			<CrmDesk />
 		</NotionCustomBlock>
