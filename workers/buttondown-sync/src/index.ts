@@ -67,13 +67,25 @@ async function notion(path: string, init?: RequestInit): Promise<any> {
 	return res.json();
 }
 
-async function queryDataSource(dataSourceId: string): Promise<any[]> {
+/**
+ * Every page of a data source. `properties` lists each property the caller
+ * reads from the results: from Notion-Version 2026-12-01 a query returns only
+ * the title unless properties are listed, and an unlisted one reads back as
+ * absent rather than as an error.
+ */
+async function queryDataSource(
+	dataSourceId: string,
+	properties: readonly string[],
+): Promise<any[]> {
+	const filter = properties
+		.map((p) => `filter_properties=${encodeURIComponent(p)}`)
+		.join("&");
 	const pages: any[] = [];
 	let cursor: string | undefined;
 	do {
 		const body: Record<string, unknown> = { page_size: 100 };
 		if (cursor) body.start_cursor = cursor;
-		const result = await notion(`/data_sources/${dataSourceId}/query`, {
+		const result = await notion(`/data_sources/${dataSourceId}/query?${filter}`, {
 			method: "POST",
 			body: JSON.stringify(body),
 		});
@@ -94,7 +106,7 @@ function plainText(property: any): string {
 
 /** Buttondown email id → Newsletter Issues page id. */
 async function issuePagesByButtondownId(): Promise<Map<string, string>> {
-	const issues = await queryDataSource(NEWSLETTER_ISSUES_DATA_SOURCE);
+	const issues = await queryDataSource(NEWSLETTER_ISSUES_DATA_SOURCE, ["Buttondown ID"]);
 	const issueByButtondownId = new Map<string, string>();
 	for (const issue of issues) {
 		const buttondownId = plainText(issue.properties["Buttondown ID"]);
@@ -170,7 +182,7 @@ async function linkIssueRelations(): Promise<void> {
 	if (relations.length === 0) return;
 
 	const [analytics, issueByButtondownId] = await Promise.all([
-		queryDataSource(EMAIL_ANALYTICS_DATA_SOURCE),
+		queryDataSource(EMAIL_ANALYTICS_DATA_SOURCE, ["Email ID", ...relations]),
 		issuePagesByButtondownId(),
 	]);
 
@@ -220,7 +232,10 @@ function contactEmails(page: any): string[] {
  * `null`: linking either would be a guess, so those rows are left unlinked.
  */
 async function contactPagesByEmail(): Promise<Map<string, string | null>> {
-	const contacts = await queryDataSource(CONTACTS_DATA_SOURCE);
+	const contacts = await queryDataSource(CONTACTS_DATA_SOURCE, [
+		"Primary Email",
+		"Secondary Email",
+	]);
 	const byEmail = new Map<string, string | null>();
 	for (const contact of contacts) {
 		for (const email of new Set(contactEmails(contact))) {
@@ -248,7 +263,12 @@ async function linkEngagementRelations(): Promise<void> {
 	if (relations.length === 0) return;
 
 	const [rows, issueByButtondownId, contactByEmail] = await Promise.all([
-		queryDataSource(ENGAGEMENT_DATA_SOURCE),
+		// Only the relations that exist: a hand-added one may not be there yet.
+		queryDataSource(ENGAGEMENT_DATA_SOURCE, [
+			"Email ID",
+			"Subscriber Email",
+			...relations,
+		]),
 		relations.includes(ISSUE_RELATION_PROPERTY)
 			? issuePagesByButtondownId()
 			: new Map<string, string>(),

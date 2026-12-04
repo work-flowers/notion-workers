@@ -50,7 +50,9 @@ async function queryPeople(zapierUserId: string, pacer?: Pacer): Promise<string 
 	if (pacer) await pacer.wait();
 
 	const res = await sdk().fetch(
-		`https://api.notion.com/v1/data_sources/${peopleDataSourceId()}/query`,
+		// Only Person is read; from Notion-Version 2026-12-01 an unlisted
+		// property reads back as absent.
+		`https://api.notion.com/v1/data_sources/${peopleDataSourceId()}/query?filter_properties=${encodeURIComponent(PERSON_PROPERTY)}`,
 		{
 			method: "POST",
 			connection: requireEnv("ZAPIER_NOTION_CONNECTION_ID"),

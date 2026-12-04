@@ -93,12 +93,21 @@ async function notionFetch(
 	return data;
 }
 
+/**
+ * `properties` lists every property read from the results: from
+ * Notion-Version 2026-12-01 a query returns only the title unless properties
+ * are listed, and an unlisted one reads back as absent rather than an error.
+ */
 function queryDataSource(
 	dataSourceId: string,
 	filter: unknown,
-	pageSize = 25,
+	pageSize: number,
+	properties: readonly string[],
 ): Promise<any> {
-	return notionFetch(`/data_sources/${dataSourceId}/query`, {
+	const query = properties
+		.map((p) => `filter_properties=${encodeURIComponent(p)}`)
+		.join("&");
+	return notionFetch(`/data_sources/${dataSourceId}/query?${query}`, {
 		method: "POST",
 		body: { filter, page_size: pageSize },
 	});
@@ -297,7 +306,12 @@ async function findContactPages(
 	// No page id (or its retrieval failed): fall back to an email lookup. With
 	// no emails there's nothing to look up — avoid an empty-OR filter.
 	if (emails.length === 0) return [];
-	const res = await queryDataSource(CONTACTS_DS, contactEmailFilter(emails), 25);
+	const res = await queryDataSource(
+		CONTACTS_DS,
+		contactEmailFilter(emails),
+		25,
+		["Primary Email", "Secondary Email", "Related Company"],
+	);
 	return res.results ?? [];
 }
 
@@ -307,6 +321,7 @@ async function findCompanyByDomain(domain: string): Promise<any | null> {
 		COMPANIES_DS,
 		{ property: "Website", url: { contains: domain } },
 		5,
+		["title"], // only the page id is used
 	);
 	return res.results?.[0] ?? null;
 }

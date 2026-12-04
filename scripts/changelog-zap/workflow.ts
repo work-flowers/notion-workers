@@ -287,7 +287,9 @@ async function processItem(ctx: any, feed: Feed, item: Item, prefix = ""): Promi
 	});
 
 	const existing = await ctx.step(`${prefix}find-existing-page`, async () => {
-		const found = await notion("POST", `/data_sources/${DATA_SOURCE_ID}/query`, {
+		// Only Key is read (keyOf); from Notion-Version 2026-12-01 an unlisted
+		// property reads back as absent.
+		const found = await notion("POST", `/data_sources/${DATA_SOURCE_ID}/query?filter_properties=Key`, {
 			filter: { property: "Key", rich_text: { equals: key } },
 			page_size: 2,
 		});

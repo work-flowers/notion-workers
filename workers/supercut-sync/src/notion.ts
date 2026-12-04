@@ -55,15 +55,25 @@ export async function notionRequest<T>(
 	return (await res.json()) as T;
 }
 
-/** Every live page in a data source (Notion omits trashed pages by default). */
-export async function queryAllPages(dataSourceId: string, pacer: Pacer): Promise<NotionPage[]> {
+/**
+ * Every live page in a data source (Notion omits trashed pages by default).
+ * `properties` lists every property read from the results: from
+ * Notion-Version 2026-12-01 a query returns only the title unless properties
+ * are listed, and an unlisted one reads back as absent rather than an error.
+ */
+export async function queryAllPages(
+	dataSourceId: string,
+	properties: readonly string[],
+	pacer: Pacer,
+): Promise<NotionPage[]> {
+	const query = properties.map((p) => `filter_properties=${encodeURIComponent(p)}`).join("&");
 	const pages: NotionPage[] = [];
 	let cursor: string | null = null;
 	do {
 		const body: Record<string, unknown> = { page_size: PAGE_SIZE };
 		if (cursor) body.start_cursor = cursor;
 		const page: Paginated<NotionPage> = await notionRequest(
-			`/data_sources/${dataSourceId}/query`,
+			`/data_sources/${dataSourceId}/query?${query}`,
 			{ method: "POST", body },
 			pacer,
 		);

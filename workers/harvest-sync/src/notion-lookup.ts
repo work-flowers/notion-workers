@@ -72,12 +72,21 @@ interface NotionQueryResponse {
 	has_more: boolean;
 }
 
+/**
+ * `properties` lists every property read from the results: from
+ * Notion-Version 2026-12-01 a query returns only the title unless properties
+ * are listed, and an unlisted one reads back as absent rather than an error.
+ */
 async function queryDataSource(
 	dataSourceId: string,
 	body: Record<string, unknown>,
+	properties: readonly string[],
 ): Promise<NotionQueryResponse> {
+	const query = properties
+		.map((p) => `filter_properties=${encodeURIComponent(p)}`)
+		.join("&");
 	return (await notionFetch(
-		`/data_sources/${dataSourceId}/query`,
+		`/data_sources/${dataSourceId}/query?${query}`,
 		"POST",
 		body,
 	)) as NotionQueryResponse;
@@ -138,7 +147,7 @@ async function buildLookupMap(
 		const body: Record<string, unknown> = { page_size: 100 };
 		if (startCursor) body.start_cursor = startCursor;
 		if (filter) body.filter = filter;
-		const response = await queryDataSource(dataSourceId, body);
+		const response = await queryDataSource(dataSourceId, body, [keyProperty]);
 		for (const page of response.results) {
 			const key = propertyToString(page.properties?.[keyProperty]);
 			if (key) map.set(key, page.id);
@@ -196,7 +205,13 @@ async function findTimeEntriesNeedingRelations(
 			},
 		};
 		if (startCursor) body.start_cursor = startCursor;
-		const response = await queryDataSource(timeEntriesDs, body);
+		const response = await queryDataSource(timeEntriesDs, body, [
+			DEAL_RELATION_PROPERTY,
+			COMPANY_RELATION_PROPERTY,
+			PROJECT_RELATION_PROPERTY,
+			HARVEST_PROJECT_CODE_PROPERTY,
+			HARVEST_CLIENT_ID_PROPERTY,
+		]);
 
 		for (const page of response.results) {
 			const props = page.properties ?? {};

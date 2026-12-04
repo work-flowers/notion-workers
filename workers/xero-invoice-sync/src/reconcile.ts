@@ -22,6 +22,7 @@ export async function reconcileInvoiceRelations(
 				rich_text: { equals: xeroInvoiceId },
 			},
 			page_size: 1,
+			filter_properties: ["Company", "Currency"],
 		} as Parameters<typeof notion.dataSources.query>[0]);
 
 		const page = found.results[0];

@@ -83,6 +83,7 @@ export async function buildCompanyIndex(
 			data_source_id: companiesDataSourceId,
 			start_cursor: cursor,
 			page_size: 100,
+			filter_properties: ["ID", "Website"],
 		} as Parameters<typeof notion.dataSources.query>[0]);
 
 		for (const page of res.results) {
@@ -122,6 +123,7 @@ export async function buildCurrencyIndex(
 			data_source_id: fxRatesDataSourceId,
 			start_cursor: cursor,
 			page_size: 100,
+			filter_properties: ["Currency"],
 		} as Parameters<typeof notion.dataSources.query>[0]);
 
 		for (const page of res.results) {

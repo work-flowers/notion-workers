@@ -79,7 +79,7 @@ export async function syncEmbedBlocks(
 		return { ...result, skipped: true };
 	}
 
-	const pages = await queryAllPages(dataSourceId, pacer);
+	const pages = await queryAllPages(dataSourceId, [RECORDING_ID_PROPERTY], pacer);
 	const pageIdByRecording = new Map<string, string>();
 	for (const page of pages) {
 		if (page.archived || page.in_trash) continue;
