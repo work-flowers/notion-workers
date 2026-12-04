@@ -5,7 +5,7 @@
  * Newsletter" button / automation). The payload carries the triggering blog
  * page's id. For each event the worker:
  *
- *   1. Retrieves the blog page's full content as enhanced (Notion-flavored)
+ *   1. Retrieves the blog page's full content as Notion-flavored (v2)
  *      Markdown via `GET /v1/pages/{id}/markdown`.
  *   2. Creates a page in the Newsletter Issues data source from that data
  *      source's default template (icon, property defaults, footer blocks),
@@ -55,6 +55,13 @@ const TEMPLATE_POLL_MS = 1_000;
 
 const NOTION_API = "https://api.notion.com/v1";
 const NOTION_VERSION = "2026-03-11";
+/**
+ * Read and write the blog body as Notion-flavored Markdown ("v2"). Notion is
+ * retiring enhanced Markdown (v1) on every API version, and v2 is the only
+ * format on Notion-Version 2026-12-01. The read and the write must use the
+ * same version: the copy is a verbatim round trip.
+ */
+const MARKDOWN_VERSION = "v2";
 
 // ---------------------------------------------------------------------------
 // Minimal response types (only the fields we read)
@@ -456,7 +463,7 @@ async function waitForTemplate(token: string, pageId: string): Promise<boolean> 
 }
 
 /**
- * Replace every `<unknown …/>` element in enhanced Markdown with a plain link.
+ * Replace every `<unknown …/>` element in the Markdown with a plain link.
  *
  * The Markdown API emits `<unknown url="<source page>#<block id>" alt="…" />`
  * for blocks it can't express (an X/tweet embed, for one), and
@@ -496,6 +503,7 @@ async function prependMarkdown(
 	await notionRequest(token, "PATCH", `/pages/${pageId}/markdown`, {
 		type: "insert_content",
 		insert_content: { content: markdown, position: { type: "start" } },
+		markdown_version: MARKDOWN_VERSION,
 	});
 }
 
@@ -510,7 +518,7 @@ worker.webhook("onCreateNewsletter", {
 	title: "Create Newsletter Page",
 	description:
 		"Fired by the Blog data source. Creates a linked Newsletter Issues page " +
-		"that mirrors the triggering blog page's content (as enhanced Markdown) " +
+		"that mirrors the triggering blog page's content (as Notion-flavored Markdown) " +
 		"and cover image.",
 	execute: async (events) => {
 		const token = process.env.NOTION_API_TOKEN;
@@ -559,11 +567,11 @@ worker.webhook("onCreateNewsletter", {
 				continue;
 			}
 
-			// 2. Retrieve the blog content as enhanced Markdown.
+			// 2. Retrieve the blog content as Notion-flavored Markdown (v2).
 			const md = await notionRequest<PageMarkdown>(
 				token,
 				"GET",
-				`/pages/${blogPageId}/markdown`,
+				`/pages/${blogPageId}/markdown?markdown_version=${MARKDOWN_VERSION}`,
 			);
 			if (md.truncated) {
 				console.warn(`Markdown for blog ${blogPageId} was truncated by the API.`);
