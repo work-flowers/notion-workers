@@ -95,6 +95,14 @@ the Blog database:
 
 - **Large posts:** the Markdown API sets `truncated: true` for very large pages;
   the worker logs a warning when that happens.
+- **Embeds the API can't copy** (an X/tweet embed, for one) come back from the
+  Markdown API as `<unknown url="…" alt="…" />`, and `insert_content` rejects
+  the whole insert if it contains one. The worker swaps each for a link to the
+  block in the blog post and logs a warning; re-add those embeds by hand. If the
+  insert still fails, the worker writes a note at the top of the new page and
+  fails the run. The idempotency guard skips a blog that already has a
+  linked Newsletter page, so to retry, delete that page and clear the link first.
+  (Found 2026-12-04, when a tweet embed left a newsletter page empty.)
 - **Logs:** `ntn workers runs list`, then `ntn workers runs logs <runId>`.
 - **Local `ntn workers exec --local`** is currently broken in `ntn` 0.14.1
   (an ESM `mod.default.default` bug reproducible on the stock template); use a

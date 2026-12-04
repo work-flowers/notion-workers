@@ -455,6 +455,38 @@ async function waitForTemplate(token: string, pageId: string): Promise<boolean> 
 	return false;
 }
 
+/**
+ * Replace every `<unknown …/>` element in enhanced Markdown with a plain link.
+ *
+ * The Markdown API emits `<unknown url="<source page>#<block id>" alt="…" />`
+ * for blocks it can't express (an X/tweet embed, for one), and
+ * `insert_content` refuses with a non-retryable 400 if the content would
+ * create any of them ("cannot safely create new `<unknown .../>` blocks").
+ * That one embed would otherwise blank the whole newsletter page, so each is
+ * swapped for a link back to the block in the blog post, where the embed can
+ * be re-added by hand. The API gives no way to read the embed's own URL.
+ */
+export function replaceUnknownBlocks(markdown: string): {
+	markdown: string;
+	replaced: string[];
+} {
+	const replaced: string[] = [];
+	const attr = (attrs: string, name: string): string | undefined =>
+		new RegExp(`\\b${name}="([^"]*)"`).exec(attrs)?.[1];
+	const toLink = (_match: string, attrs: string): string => {
+		const url = attr(attrs, "url");
+		const alt = attr(attrs, "alt") || "block";
+		replaced.push(url ?? `(${alt}, no url)`);
+		const label = `Embedded ${alt}: view it in the original post`;
+		return url ? `[${label}](${url})` : label;
+	};
+	const out = markdown
+		// Paired form first, so its opening tag isn't read as self-closing.
+		.replace(/<unknown\b([^>]*?)(?<!\/)>[\s\S]*?<\/unknown>/g, toLink)
+		.replace(/<unknown\b([^>]*?)\/>/g, toLink);
+	return { markdown: out, replaced };
+}
+
 /** Prepend Markdown to the start of a page. */
 async function prependMarkdown(
 	token: string,
@@ -595,7 +627,31 @@ worker.webhook("onCreateNewsletter", {
 						`Template not applied to ${created.id} after ${TEMPLATE_WAIT_MS}ms; prepending content anyway.`,
 					);
 				}
-				await prependMarkdown(token, created.id, md.markdown);
+				const { markdown, replaced } = replaceUnknownBlocks(md.markdown);
+				if (replaced.length > 0) {
+					console.warn(
+						`Replaced ${replaced.length} block(s) the Markdown API can't copy with links: ${replaced.join(", ")}`,
+					);
+				}
+				try {
+					await prependMarkdown(token, created.id, markdown);
+				} catch (err) {
+					// The page already exists and the idempotency guard will skip
+					// a re-run, so never leave it silently empty: say so on the
+					// page, then still fail the run so it shows in the logs.
+					try {
+						await prependMarkdown(
+							token,
+							created.id,
+							`> ⚠️ The blog content could not be copied automatically. Copy it in by hand from the [blog post](https://app.notion.com/p/${blogPageId.replace(/-/g, "")}), or delete this page, clear the blog post's Newsletter Issues link, and run Create Newsletter again.\n`,
+						);
+					} catch (noteErr) {
+						console.warn(
+							`Could not add the failure note to ${created.id}: ${String(noteErr)}`,
+						);
+					}
+					throw err;
+				}
 			}
 
 			// 6. Copy body images. The Markdown import drops them, so re-host
