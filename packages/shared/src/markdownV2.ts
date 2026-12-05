@@ -12,8 +12,8 @@
  * Everything else (`*`, `_`, links, headings) means the same in v1 and v2, so
  * it is not touched: this only restores v1's reading of the same input.
  *
- * A copy lives in scripts/changelog-zap/workflow.ts (a durable cannot import
- * this package); change both together.
+ * Copies live in work-flowers/zapier-sdk product-changelogs-rss/workflow.ts and
+ * backfill.ts (a durable cannot import this package); change all three together.
  */
 export function escapeMarkdownV2Literals(markdown: string): string {
 	let fence: string | null = null;
