@@ -79,3 +79,10 @@ writing an empty page, when the content can't be found.
   already uses.
 - **Web Parser drops headings** on Notion's release pages, so their bodies
   read as plain paragraphs (the hero image and links survive).
+
+## Notion API version
+
+Calls Notion on `2026-12-01` (since 2026-12-05). On that version a data source
+query returns only the properties listed in `filter_properties`, so the `Key`
+lookup lists `Key`, and page Markdown is read as Notion-flavored Markdown
+(v2); real changelog bodies were checked to land unchanged.

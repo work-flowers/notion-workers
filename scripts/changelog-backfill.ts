@@ -24,7 +24,7 @@
  */
 
 const DATA_SOURCE_ID = "6d311e8f-6533-4dbe-8c86-6c7581b58942";
-const NOTION_VERSION = "2026-03-11";
+const NOTION_VERSION = "2026-12-01";
 
 // Logo.dev publishable key, as in the workflow; not a secret.
 const logoUrl = (domain: string): string => `https://img.logo.dev/${domain}?token=pk_MgvuyiQuRe6IT_XWNAUgrA`;

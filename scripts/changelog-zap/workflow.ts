@@ -7,7 +7,11 @@ import { z } from "zod";
 // FEEDS and Key format in step with scripts/changelog-backfill.ts there.
 const DATA_SOURCE_ID = "6d311e8f-6533-4dbe-8c86-6c7581b58942";
 const NOTION = "notion_workflowers";
-const NOTION_VERSION = "2026-03-11";
+const NOTION_VERSION = "2026-12-01";
+// On 2026-12-01 page markdown is read as Notion-flavored Markdown (v2). Checked
+// 2026-12-05 on real changelog bodies: backslash escapes, `<br>` in callout
+// quotes, `$5` and stray `<…>` text all land as literal text (an unknown tag
+// is kept as raw text with a warning, not a 400), so the body needs no escaping.
 
 // Logo.dev Brand API through the `logo_dev` connection (an API by Zapier
 // connection holding the secret key, scoped to api.logo.dev; shared with
