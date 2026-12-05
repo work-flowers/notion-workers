@@ -7,7 +7,7 @@ import { z } from "zod";
 // FEEDS and Key format in step with scripts/changelog-backfill.ts there.
 const DATA_SOURCE_ID = "6d311e8f-6533-4dbe-8c86-6c7581b58942";
 const NOTION = "notion_workflowers";
-const NOTION_VERSION = "2026-03-11";
+const NOTION_VERSION = "2026-12-01";
 
 // Logo.dev Brand API through the `logo_dev` connection (an API by Zapier
 // connection holding the secret key, scoped to api.logo.dev; shared with
@@ -123,14 +123,44 @@ function sliceEntry(markdown: string, label: string): string | null {
 	return lines.slice(start + 1, end).join("\n");
 }
 
+/**
+ * Keep `<` and `$` literal under Notion-flavored Markdown v2, the only format on
+ * Notion-Version 2026-12-01: v2 reads `<` as an inline tag (unknown tags are a
+ * 400) and `$…$` as an equation, which v1 kept as text. Code spans/fences are
+ * left alone, and `<br>` stays a tag. Copy of escapeMarkdownV2Literals in
+ * packages/shared/src/markdownV2.ts; change both together.
+ */
+function escapeMarkdownV2Literals(markdown: string): string {
+	let fence: string | null = null;
+	return markdown
+		.split("\n")
+		.map((line) => {
+			const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+			if (marker) {
+				if (fence === null) fence = marker[0];
+				else if (marker[0] === fence) fence = null;
+				return line;
+			}
+			if (fence !== null) return line;
+			return line
+				.split(/(`+[^`]*`+)/)
+				.map((part, i) =>
+					i % 2 === 1 ? part : part.replace(/(?<!\\)(\$|<(?!br\s*\/?>))/gi, "\\$1"),
+				)
+				.join("");
+		})
+		.join("\n");
+}
+
 /** Shared cleanup: alerts, `.md` twin links, relative links, `\&`, stray lines. */
 function cleanBody(raw: string, origin: string, strip: RegExp[] = []): string {
 	const host = origin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 	const twin = new RegExp(`\\]\\((${host}/[^)\\s#]*?)\\.md(#[^)\\s]*)?\\)`, "g");
-	return raw
+	const kept = raw
 		.split("\n")
 		.filter((line) => !strip.some((re) => re.test(line)))
-		.join("\n")
+		.join("\n");
+	return escapeMarkdownV2Literals(kept)
 		.replace(/^> \[!([A-Z]+)\][ \t]*\n((?:>.*(?:\n|$))*)/gm, (_m, kind: string, rest: string) => {
 			const paragraphs = rest
 				.split("\n")

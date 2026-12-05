@@ -17,6 +17,7 @@ export type {
 } from "./contacts";
 export { buildInternalUserMap, resolveInternalUserIds } from "./internalUsers";
 export { toNotionMarkdown } from "./markdown";
+export { escapeMarkdownV2Literals } from "./markdownV2";
 export {
 	createPage,
 	filterPropertiesQuery,

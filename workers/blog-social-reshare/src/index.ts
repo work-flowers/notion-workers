@@ -22,6 +22,7 @@
 import { Worker } from "@notionhq/workers";
 import {
 	createPage,
+	escapeMarkdownV2Literals,
 	queryDataSource,
 	retrievePage,
 } from "@work-flowers/notion-worker-shared";
@@ -151,7 +152,8 @@ worker.webhook("onBlogPublished", {
 					sc_title_article: { rich_text: [{ text: { content: title } }] },
 					sc_link_article: { url: withUtm(url!) },
 				},
-				markdown: description,
+				// Description is plain text: keep `<` and `$` literal under Markdown v2.
+				markdown: escapeMarkdownV2Literals(description),
 			});
 			console.log(`${tag} created reshare ${created.id} for "${title}" at ${slot}.`);
 		}

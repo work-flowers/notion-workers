@@ -32,7 +32,7 @@ For each incoming webhook event (payload must carry the triggering blog
    File Upload API, and patches it onto the matching image block — preserving
    position, including inside columns.
 
-All calls use Notion data API version **`2026-03-11`** via raw `fetch` (the
+All calls use Notion data API version **`2026-12-01`** via raw `fetch` (the
 bundled SDK pins an older version that lacks the Markdown/data-source endpoints).
 
 ### Data sources

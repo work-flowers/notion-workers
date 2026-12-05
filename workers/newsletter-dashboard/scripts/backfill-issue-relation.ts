@@ -39,7 +39,7 @@ const ANALYTICS_DS = "c039fc57-f1f5-45d9-9c89-79dd7720eeed"
 const ISSUES_DS = "0c691b07-11ac-82fa-bc1b-07d0186a095d"
 
 /** Data-source endpoints need this version; 2022-06-28 only knows databases. */
-const NOTION_VERSION = "2026-03-11"
+const NOTION_VERSION = "2026-12-01"
 
 const args = process.argv.slice(2)
 const APPLY = args.includes("--apply")

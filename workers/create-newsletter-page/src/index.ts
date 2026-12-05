@@ -17,7 +17,7 @@
  *   4. Re-hosts the body images (Markdown import drops them) and patches each
  *      onto the matching image block on the new page.
  *
- * All calls use the latest data APIs at Notion-Version 2026-03-11 via raw
+ * All calls use the latest data APIs at Notion-Version 2026-12-01 via raw
  * fetch, because the bundled SDK defaults to an older version that doesn't
  * expose the Markdown or data-source endpoints.
  *
@@ -54,7 +54,7 @@ const TEMPLATE_WAIT_MS = 20_000;
 const TEMPLATE_POLL_MS = 1_000;
 
 const NOTION_API = "https://api.notion.com/v1";
-const NOTION_VERSION = "2026-03-11";
+const NOTION_VERSION = "2026-12-01";
 /**
  * Read and write the blog body as Notion-flavored Markdown ("v2"). Notion is
  * retiring enhanced Markdown (v1) on every API version, and v2 is the only

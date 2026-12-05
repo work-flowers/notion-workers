@@ -59,7 +59,7 @@ async function findMeetingNotesBlock(
 	const pageRes = await fetch(`https://api.notion.com/v1/blocks/${pageId}`, {
 		headers: {
 			Authorization: `Bearer ${token}`,
-			"Notion-Version": "2026-03-11",
+			"Notion-Version": "2026-12-01",
 		},
 	});
 	if (!pageRes.ok) {
@@ -81,7 +81,7 @@ async function findMeetingNotesBlock(
 			method: "GET",
 			headers: {
 				Authorization: `Bearer ${token}`,
-				"Notion-Version": "2026-03-11",
+				"Notion-Version": "2026-12-01",
 			},
 		});
 		if (!res.ok) {
@@ -148,7 +148,7 @@ async function queryMeetingNoteBlock(token: string, block: any): Promise<any> {
 		method: "POST",
 		headers: {
 			Authorization: `Bearer ${token}`,
-			"Notion-Version": "2026-03-11",
+			"Notion-Version": "2026-12-01",
 			"Content-Type": "application/json",
 		},
 		body: JSON.stringify({

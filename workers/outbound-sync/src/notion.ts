@@ -23,7 +23,7 @@ export async function comment(pageId: string, message: string): Promise<void> {
 	if (!token) throw new Error("NOTION_API_TOKEN is not configured");
 	const res = await fetch("https://api.notion.com/v1/comments", {
 		method: "POST",
-		headers: { Authorization: `Bearer ${token}`, "Notion-Version": "2026-03-11", "Content-Type": "application/json" },
+		headers: { Authorization: `Bearer ${token}`, "Notion-Version": "2026-12-01", "Content-Type": "application/json" },
 		body: JSON.stringify({ parent: { page_id: pageId }, rich_text: [{ type: "text", text: { content: message } }] }),
 	});
 	if (!res.ok) throw new Error(`Notion comment failed: ${res.status} ${await res.text()}`);

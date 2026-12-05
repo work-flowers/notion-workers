@@ -2,7 +2,7 @@
 // `context.notion` client is pinned to an older version that 404s on data-source
 // endpoints, so this module talks to the Notion API directly using
 // `NOTION_API_TOKEN` (which the platform also uses to back `context.notion`).
-const NOTION_VERSION = "2026-03-11";
+const NOTION_VERSION = "2026-12-01";
 const NOTION_API_BASE = "https://api.notion.com/v1";
 
 async function notionFetch(

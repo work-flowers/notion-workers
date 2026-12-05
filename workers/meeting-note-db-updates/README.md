@@ -208,7 +208,7 @@ ntn api /v1/blocks/meeting_notes/query -X POST -d '{"filter":{"operator":"and","
 
   A trap worth knowing: **you cannot tell recurring from one-off by looking at an iCalUID** — a recurring series that has never been revised gets a bare `<seriesId>@google.com`, identical in shape to a one-off's. The existing rows were re-keyed by [`backfill-meeting-note-event-ids.mjs`](https://github.com/work-flowers/zapier-sdk/blob/main/scripts/backfill-meeting-note-event-ids.mjs), which preserved every iCalUID into the new `iCal UID` (f9) column.
 - The Zapier table `01KQY6RB1TJ9X7BAYBRRRKB35S` is still the source of truth for the email blocklist. Moving it into Notion is a follow-up.
-- Existing-contact lookup queries the Notion Contacts data source (`21991b07-11ac-81a6-a894-000be4a09a67`) directly via `POST /v1/data_sources/{id}/query` (Notion-Version `2026-03-11`), matching `Primary Email` (email) or `Secondary Email` (multi-select).
+- Existing-contact lookup queries the Notion Contacts data source (`21991b07-11ac-81a6-a894-000be4a09a67`) directly via `POST /v1/data_sources/{id}/query` (Notion-Version `2026-12-01`), matching `Primary Email` (email) or `Secondary Email` (multi-select).
 - New Contact creation is capped at `NEW_CONTACT_CAP = 10` per run to match the original sub-Zap.
 
 ## References
