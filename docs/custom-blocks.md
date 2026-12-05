@@ -40,8 +40,8 @@ an ES2022 target/lib in the worker's `tsconfig.json`. The cloud build catches it
 even when a local `npm run check` doesn't, because locally `tsc` can resolve to
 the root's TS 5 (hit on `partnerstack-sync`, 2026-11-12).
 
-**A block that stops rendering usually just needs a redeploy.** `ga4-sync`'s
-dashboard stopped rendering after sitting on its 2026-08-03 build while the host
+**A block that stops rendering usually just needs a redeploy.** The retired
+`ga4-sync` worker's dashboard stopped rendering after sitting on its 2026-08-03 build while the host
 moved on; the code typechecked and built cleanly against 0.1.44, and `./scripts/deploy.sh
 ga4-sync` alone fixed it. Check `ntn workers list` for the last deploy date
 before debugging the block's code.
@@ -313,8 +313,9 @@ equivalent for querying rows yet.
   component per window, since hooks can't be called a variable number of
   times. Re-check each row's date after merging — that's what catches a client
   that ignored the filter — and keep a row only in the window that contains it
-  so an ignored filter can't multiply rows. `ga4-sync`'s `useAcquisition` and
-  `useNotionPeriodPages` (`blocks/website-dashboard/src/index.tsx`) do both.
+  so an ignored filter can't multiply rows. The retired `ga4-sync` worker's
+  `useAcquisition` and `useNotionPeriodPages` did both (removed 2026-12-05; see
+  `workers/ga4-sync/blocks/website-dashboard/src/index.tsx` in git history).
   **Date-range filters work in the live host** (verified 2026-09-30):
   `{ and: [{ key, date: { on_or_after } }, { key, date: { on_or_before } }] }`
   returned exactly the requested period for `pageDays`, and 🚥 Traffic loaded
@@ -524,7 +525,7 @@ this is purely about deploys and maintenance:
 | Overhead | Another `workers.json`, README, CLAUDE.md, deploy target | None |
 
 `newsletter-dashboard` is standalone (it had no sync to co-locate with);
-`ga4-sync` carries its block. Neither is the default — pick on whether the
+`partnerstack-sync` carries its block. Neither is the default — pick on whether the
 dashboard is the primary way the synced data gets consumed, in which case shared
 fate is a feature.
 
@@ -532,10 +533,6 @@ fate is a feature.
 
 - **`workers/newsletter-dashboard`** — the simpler one: a single data source,
   charts, a table view, `?mock` fixtures, unit-tested aggregation.
-- **`workers/ga4-sync/blocks/website-dashboard`** — a block co-located with the
-  sync that feeds it, mapping **three** data sources with tabs, optional keys,
-  and generic `TrendLines` / `Columns` / `RankedBars` primitives reused across
-  all of them. Also the one that hit the `.mts` problem above.
 - **`workers/crm-deal-desk`** — the read/**write** one, and the only app rather
   than a report: a three-tab CRM (Contacts, Companies, Deals) over the live CRM
   that creates and edits records, pre-filters a relation picker on another
