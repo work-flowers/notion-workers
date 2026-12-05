@@ -8,9 +8,9 @@
  * anything a person adds below the video would be wiped daily. So the sync
  * never touches the body and this pass owns the embed block instead.
  *
- * The pass is idempotent and self-healing, modelled on ga4-sync's relink pass:
- * it reads what is on the page and only writes when the block is missing or
- * differs. It needs no sync state. A page that does not exist yet (a recording
+ * The pass is idempotent and self-healing (modelled on the retired ga4-sync
+ * worker's relink pass): it reads what is on the page and only writes when
+ * the block is missing or differs. It needs no sync state. A page that does not exist yet (a recording
  * first seen this run) is simply picked up on the next run, because the platform
  * creates rows only after `execute` returns.
  */
