@@ -50,7 +50,7 @@ export function parseTask(page: any): TaskRecord {
 		summary: plain(p.Summary?.rich_text).trim(),
 		status,
 		open: !CLOSED_STATUSES.has(status),
-		assignee: person ? (person.name ?? person.id ?? null) : null,
+		assignee: person ? (person.name || person.person?.email || person.id || null) : null,
 		due: p["Due date"]?.date?.start ?? null,
 		lastEdited: page.last_edited_time ?? "",
 		parentId: relationIds(p["Parent task"])[0] ?? null,
