@@ -5,7 +5,7 @@ import * as Builder from "@notionhq/workers/builder";
 const worker = new Worker();
 export default worker;
 
-const CURRENCIES = ["USD", "SGD", "JPY", "AUD"] as const;
+const CURRENCIES = ["USD", "SGD", "JPY", "AUD", "EUR"] as const;
 type Currency = (typeof CURRENCIES)[number];
 
 // Flag emoji per currency. Set on every upsert so the sync re-asserts the icon
@@ -16,6 +16,7 @@ const ICONS: Record<Currency, string> = {
 	SGD: "🇸🇬",
 	JPY: "🇯🇵",
 	AUD: "🇦🇺",
+	EUR: "🇪🇺",
 };
 
 const fxRates = worker.database("fxRates", {
@@ -55,6 +56,7 @@ worker.sync("fxRatesSync", {
 			SGD: rates.SGD,
 			JPY: rates.JPY,
 			AUD: rates.AUD,
+			EUR: rates.EUR,
 		};
 		const now = new Date().toISOString();
 
