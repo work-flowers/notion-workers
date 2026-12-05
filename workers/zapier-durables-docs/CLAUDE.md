@@ -152,7 +152,7 @@ call. The declared multi-select options are part of the fingerprint seed, so a
 deploy that declares a new option re-emits every row on its own; bump
 `ROW_FORMAT` for any other change to how a row is built.
 
-**Measured after the 2026-10-03 deploy, and why 6h is now cheaper than 1d was.**
+**Measured after the 2026-10-03 deploy, and why 6h was cheaper than 1d had been.** (Back to daily on 2026-12-05: the upstream calls are billed as Zapier tasks since 2026-12-01, and that outweighs the Notion credits a quiet cycle costs.)
 A quiet cycle is 1 execution of ~10s writing 0 rows (previously 8–10 executions,
 ~395s, 93 rows with bodies). Notion documents billing only as "per run", typically
 $0.0023 (~0.23 credits) per run; a fit over this worker's own 30 days of `ntn

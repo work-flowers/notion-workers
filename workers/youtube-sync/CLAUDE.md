@@ -8,7 +8,7 @@ is in `AGENTS.md`. This file covers only what is specific to this worker.
 Mirrors every video on the workFlowers YouTube channel (@work.flowers,
 `UCbrz9V64Z2x5OBveDo5ee4w`) into a worker-managed database, **YouTube Videos**,
 one row per video, and links each row to its source in **Supercut Recordings**.
-Every 12 hours (`schedule: "12h"`, from 2026-11-20; daily before that), replace mode, one batch, so a video deleted on YouTube is swept on the
+Daily (`schedule: "1d"`, from 2026-12-05 to save Zapier tasks; every 12 hours 2026-11-20 to 2026-12-05, daily before that), replace mode, one batch, so a video deleted on YouTube is swept on the
 next run. Built for TKT-1069 (pieces 1 and 3); the publish half is the
 `supercut-to-youtube` Next Gen Zap in the `zapier-sdk` repo.
 
@@ -80,7 +80,7 @@ declared. Instead:
   YouTube can be linked by hand and stays linked. Two Supercut rows with the
   same id are logged and left unlinked.
 - Rows are created after `execute` returns, so **a new video is linked on the
-  run after it first appears** — up to 12 hours of lag on the schedule. After the
+  run after it first appears** — up to a day of lag on the schedule. After the
   first deploy, trigger the sync twice.
 - The pass is skipped with a warning while `VIDEOS_DATA_SOURCE_ID` is unset;
   the linking half alone is skipped while the relation column is missing.
