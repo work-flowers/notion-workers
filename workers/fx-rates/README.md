@@ -1,10 +1,10 @@
 # fx-rates
 
-A [Notion Worker](https://developers.notion.com/workers) that syncs daily FX rates for USD, SGD, JPY, and AUD into a managed Notion database, with conversions to both USD and SGD.
+A [Notion Worker](https://developers.notion.com/workers) that syncs daily FX rates for USD, SGD, JPY, AUD, and EUR into a managed Notion database, with conversions to both USD and SGD.
 
 ## What it does
 
-One sync capability — `fxRatesSync` — runs daily and maintains a 4-row "FX Rates" database:
+One sync capability — `fxRatesSync` — runs daily and maintains a 5-row "FX Rates" database:
 
 | Currency | Rate to USD | Rate to SGD | Rate Date | Last Synced |
 |----------|-------------|-------------|-----------|-------------|
@@ -12,10 +12,11 @@ One sync capability — `fxRatesSync` — runs daily and maintains a 4-row "FX R
 | SGD | 0.78… | 1 | … | … |
 | JPY | 0.0063… | 0.0080… | … | … |
 | AUD | 0.72… | 0.92… | … | … |
+| EUR | 1.08… | 1.37… | … | … |
 
 Rates come from the free, unauthenticated [Frankfurter API](https://frankfurter.dev/) (ECB-sourced, daily updates). A single API call uses USD as base; cross-rates to SGD are derived arithmetically.
 
-The sync runs in `replace` mode but upserts by `Currency` as the primary key, so the same 4 Notion pages are updated in place each run — no churn.
+The sync runs in `replace` mode but upserts by `Currency` as the primary key, so the same 5 Notion pages are updated in place each run — no churn.
 
 ## Development
 
