@@ -4,7 +4,7 @@ One Notion Worker per directory under `workers/`; shared helpers in `packages/sh
 
 ## Conventions
 
-- **Notion API**: always target `data_source_id` (not `database_id`). When the `@notionhq/client` SDK v2.x doesn't expose data-source endpoints, use `client.request()` with `Notion-Version: 2026-03-11` (`POST /v1/data_sources/{id}/query`, `GET /v1/data_sources/{id}`).
+- **Notion API**: always target `data_source_id` (not `database_id`). When the `@notionhq/client` SDK v2.x doesn't expose data-source endpoints, use `client.request()` with `Notion-Version: 2026-12-01` (`POST /v1/data_sources/{id}/query`, `GET /v1/data_sources/{id}`).
 - **Page writes are silent.** Every `POST /v1/pages`, `PATCH /v1/pages/{id}` and append-children call sends `notifications: { mode: "silent" }` (added 2026-10-08), so worker edits — especially to Person properties like Internal Attendees — don't notify anyone; automations and webhooks still fire. The SDK v2.x strips unknown body params, so `context.notion.pages.update` *cannot* send it: write through `updatePage`/`createPage` from the shared package (which add it) or a raw fetch.
 - **Zapier SDK only for what has no other route.** Every `sdk.fetch` through a Zapier connection, and every SDK action, bills one Zapier task (billing started Dec 2026). Call Notion (`NOTION_API_TOKEN`) and public APIs such as GitHub directly; keep Zapier for apps where holding our own credential is impractical (Xero, Google). Moved off for `xero-invoice-sync` and `zapier-durables-docs` on 2026-12-05.
 - **Shared code**: helpers used by two or more workers belong in `packages/shared`. Workers depend on it via `"@work-flowers/notion-worker-shared": "*"` — never via a `github:` URL.

@@ -40,7 +40,7 @@ const COMPANIES_DS = "21991b07-11ac-80b0-b787-000b3d3995f6";
 
 const NOTION_API = "https://api.notion.com/v1";
 // Use the data-sources API (preferred targeting primitive since 2026-03-11).
-const NOTION_VERSION = "2026-03-11";
+const NOTION_VERSION = "2026-12-01";
 
 /**
  * Personal email providers to ignore — a personal address tells us nothing

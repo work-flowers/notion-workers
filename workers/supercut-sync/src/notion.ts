@@ -4,13 +4,13 @@
  * `context.notion` (the bundled `@notionhq/client` 2.x) pins `Notion-Version`
  * to 2022-06-28 and cannot override it per request, so it has no
  * `/data_sources/{id}/query`. The repo convention is to hit the REST API
- * directly at 2026-03-11 instead, with `NOTION_API_TOKEN`.
+ * directly at 2026-12-01 instead, with `NOTION_API_TOKEN`.
  */
 import type { NotionBlock } from "./embed.js";
 import type { Pacer } from "./supercut.js";
 
 const NOTION_API_BASE = "https://api.notion.com/v1";
-const NOTION_VERSION = "2026-03-11";
+const NOTION_VERSION = "2026-12-01";
 const PAGE_SIZE = 100;
 
 export interface NotionPage {

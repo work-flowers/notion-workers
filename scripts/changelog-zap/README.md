@@ -79,3 +79,12 @@ writing an empty page, when the content can't be found.
   already uses.
 - **Web Parser drops headings** on Notion's release pages, so their bodies
   read as plain paragraphs (the hero image and links survive).
+
+## Notion API version
+
+Calls Notion at `Notion-Version: 2026-12-01` (bumped 2026-12-05 from
+2026-03-11). On that version page bodies are Notion-flavored Markdown v2, so
+`cleanBody` escapes `<` and `$` outside code (`escapeMarkdownV2Literals`, a
+copy of the shared package's helper) to keep them literal as v1 did. The Zap is
+hand-published, so a change here only takes effect once `workflow.ts` is
+republished to **product-changelogs-rss**.

@@ -1,4 +1,4 @@
-const NOTION_VERSION = "2026-03-11";
+const NOTION_VERSION = "2026-12-01";
 const API_BASE = "https://api.notion.com/v1";
 
 function token(): string {
@@ -47,11 +47,9 @@ export async function retrievePage(pageId: string): Promise<any> {
 
 /**
  * `filter_properties` query string for a data source query: one repeated
- * parameter per property name or id. From Notion-Version 2026-12-01 a query
+ * parameter per property name or id. On Notion-Version 2026-12-01 a query
  * returns only the title property unless the properties it needs are listed,
  * so a property missing from the list reads back as absent, not as an error.
- * On 2026-03-11 the list is already honoured (and title is returned only
- * when listed), which is what lets every caller be checked before the bump.
  */
 export function filterPropertiesQuery(properties: readonly string[]): string {
 	if (properties.length === 0) {

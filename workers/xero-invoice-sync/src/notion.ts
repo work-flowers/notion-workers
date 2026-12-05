@@ -12,7 +12,7 @@
  */
 
 // Data-source endpoints require this API version or later.
-const NOTION_VERSION = "2026-03-11";
+const NOTION_VERSION = "2026-12-01";
 
 export type NotionQueryParams = {
 	data_source_id: string;

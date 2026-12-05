@@ -44,7 +44,7 @@ const CONTACTS_DATA_SOURCE = "21991b07-11ac-81a6-a894-000be4a09a67";
 const CONTACT_RELATION_PROPERTY = "Contact";
 
 /** Data-source endpoints need this version; 2022-06-28 only knows databases. */
-const NOTION_VERSION = "2026-03-11";
+const NOTION_VERSION = "2026-12-01";
 
 async function notion(path: string, init?: RequestInit): Promise<any> {
 	const token = process.env.NOTION_API_TOKEN;
