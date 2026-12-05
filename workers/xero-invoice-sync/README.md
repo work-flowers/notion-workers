@@ -92,7 +92,7 @@ Set via `ntn workers env set`. All are required except where noted.
 | `NOTION_API_TOKEN` | The shared `notion-worker-automations` integration token (1Password item `notion-worker-automations`, field `credential`). The integration must be shared with the managed Sales Invoices DB, the Companies DB and the FX Rates DB. |
 | `XERO_ORGANIZATION_ID` | The Xero tenant ID (`62699a8c-3351-40e8-9265-bdca5e037b03` for work.flowers). |
 | `COMPANIES_DATA_SOURCE_ID` | `21991b07-11ac-80b0-b787-000b3d3995f6` |
-| `FX_RATES_DATA_SOURCE_ID` | `19391b07-11ac-80b9-abab-000b44470272` |
+| `FX_RATES_DATA_SOURCE_ID` | `8c31c25c-da91-4480-88e6-369491ba04d6` |
 | `SALES_INVOICES_DATA_SOURCE_ID` | Set this to the data source ID Notion created on first deploy (visible in `ntn workers sync status` as `https://www.notion.so/ds/<id>`). Without it, relation reconciliation is skipped. |
 
 ## First-time setup
