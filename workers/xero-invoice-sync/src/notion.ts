@@ -1,17 +1,18 @@
-import { sdk } from "./zapier.js";
-
 /**
- * Minimal Notion REST client routed through the Zapier SDK's `fetch`, using a
- * Notion connection in Zapier for auth. This removes the need for a separate
- * `NOTION_API_TOKEN` internal integration — Zapier injects the connection's
- * Notion OAuth credentials on each request.
+ * Minimal Notion REST client calling api.notion.com directly with the shared
+ * `notion-worker-automations` integration token (`NOTION_API_TOKEN`).
+ *
+ * This used to go through the Zapier SDK's `fetch` with a Notion connection,
+ * which bills one Zapier task per request (Dec 2026). Direct calls are free.
+ * The integration must be shared with the Sales Invoices, Companies and FX
+ * Rates databases, or the calls 404.
  *
  * Only the surface this worker actually uses is implemented: querying a data
  * source and updating a page's properties.
  */
 
 // Data-source endpoints require this API version or later.
-const NOTION_VERSION = "2025-09-03";
+const NOTION_VERSION = "2026-03-11";
 
 export type NotionQueryParams = {
 	data_source_id: string;
@@ -49,10 +50,10 @@ export type NotionClient = {
 /** Anything with an awaitable `wait()` — satisfied by `worker.pacer(...)`. */
 export type Pacer = { wait: () => Promise<void> };
 
-function connectionId(): string {
-	const id = process.env.ZAPIER_NOTION_CONNECTION_ID;
-	if (!id) throw new Error("ZAPIER_NOTION_CONNECTION_ID must be set");
-	return id;
+function token(): string {
+	const t = process.env.NOTION_API_TOKEN;
+	if (!t) throw new Error("NOTION_API_TOKEN must be set");
+	return t;
 }
 
 async function notionFetch<T>(
@@ -61,10 +62,10 @@ async function notionFetch<T>(
 	pacer?: Pacer,
 ): Promise<T> {
 	if (pacer) await pacer.wait();
-	const res = await sdk().fetch(`https://api.notion.com/v1/${path}`, {
+	const res = await fetch(`https://api.notion.com/v1/${path}`, {
 		method: init.method,
-		connection: connectionId(),
 		headers: {
+			Authorization: `Bearer ${token()}`,
 			"Content-Type": "application/json",
 			"Notion-Version": NOTION_VERSION,
 			Accept: "application/json",

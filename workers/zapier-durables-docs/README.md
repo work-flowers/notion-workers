@@ -258,16 +258,22 @@ page that links to the Zap row rather than living inside it.
 
 ## Configuration
 
-`NOTION_API_TOKEN` is required by the platform to write sync rows — it is not
-read by application code. Everything else routes through Zapier connections, so
-there is no GitHub PAT and no second Notion credential.
+Only the Zapier Code Workflows calls go through Zapier. Notion and GitHub are
+called directly, because every `sdk.fetch` through a Zapier connection bills one
+Zapier task (Dec 2026).
+
+- `NOTION_API_TOKEN`: the shared `notion-worker-automations` integration, which
+  must be shared with the People database (the creator lookup reads it).
+- `GITHUB_TOKEN` (optional, recommended): a fine-grained PAT with read-only
+  Contents on `work-flowers/zapier-sdk`. Without it the two listing calls per
+  execution run anonymously at 60/hour per (shared) egress IP; file reads go to
+  raw.githubusercontent.com and need no token while the repo is public.
 
 ```shell
 ntn workers env set NOTION_API_TOKEN=ntn_xxx
+ntn workers env set GITHUB_TOKEN=github_pat_xxx
 ntn workers env set ZAPIER_CLIENT_ID=xxx
 ntn workers env set ZAPIER_CLIENT_SECRET=xxx
-ntn workers env set ZAPIER_GITHUB_CONNECTION_ID=02581386-b46a-8abe-ad7a-bb264a3bd2ff
-ntn workers env set ZAPIER_NOTION_CONNECTION_ID=02b73654-15c8-85c3-b16a-07304d2beb17
 ```
 
 Optional overrides: `ZAP_DOCS_REPO` (default `work-flowers/zapier-sdk`) and
@@ -276,10 +282,6 @@ Optional overrides: `ZAP_DOCS_REPO` (default `work-flowers/zapier-sdk`) and
 > **`@zapier/zapier-sdk` is pinned to `^0.91.0` on purpose.** The Code Workflows
 > methods do not exist in `0.53.x` (what most of this repo pins), and `1.x`
 > removes the `./experimental` export entirely.
-
-The Notion connection must be the work.flowers one. Never bind
-`02b95b31-c152-8800-9036-1107e08f70da` — that is the Knoxx client workspace and
-cannot see work.flowers databases.
 
 ## Develop
 

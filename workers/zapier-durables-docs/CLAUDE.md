@@ -8,7 +8,8 @@ is in `AGENTS.md`. This file covers only what is specific to this worker.
 - **Zapier Code Workflows** (`listWorkflows`, `getWorkflow`) — the deployed
   durables. Read-only.
 - **GitHub** `work-flowers/zapier-sdk` — `zap.json` and `README.md` per
-  directory. Read-only, via the Zapier GitHub connection.
+  directory. Read-only, called directly (API for the listing, raw.githubusercontent.com
+  for files), not through Zapier: see `src/github.ts`.
 - **Notion People** data source `a0791b07-11ac-8364-9113-07ea21165718` —
   read-only, to resolve a creator.
 - **Zapier Code Workflow runs** (`listWorkflowRuns`) — read-only.
@@ -34,13 +35,12 @@ both plain `fetch` and `sdk.fetch` with `401 Expected valid JWT`. The versioned
 SDK is the only route that works from a worker.
 
 **`context.notion` cannot query data sources.** The platform pins it to an older
-API version that 404s on data-source endpoints, so the People lookup goes
-through `sdk().fetch` with the Notion connection. `workers/harvest-sync/src/notion-lookup.ts`
-shows the `NOTION_API_TOKEN` variant if this ever needs to switch — it is one
-function, `createUserResolver` in `src/people.ts`.
+API version that 404s on data-source endpoints, so the People lookup is a raw
+REST call through the shared package's `queryDataSource` with `NOTION_API_TOKEN`.
 
-**`NOTION_API_TOKEN` is still required** even though no application code reads
-it: the platform uses it to write sync rows. Do not "simplify" it away.
+**Don't route Notion or GitHub calls through `sdk().fetch`.** Each one bills a
+Zapier task (Dec 2026); a cold cycle used to make ~100 of them. Only the Code
+Workflows calls, which have no other route, go through Zapier.
 
 **`Builder.people()` takes emails, not user ids.** The People row's `Person`
 property exposes `person.email` on the query response.

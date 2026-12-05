@@ -32,8 +32,8 @@ const xeroPacer = worker.pacer("xero", {
 });
 
 // Notion's public API allows ~3 req/s. The auxiliary reads/writes (Company & FX
-// indexes, relation reconciliation) go through Zapier's Notion connection, so we
-// pace them ourselves rather than relying on a NOTION_API_TOKEN integration.
+// indexes, relation reconciliation) are raw REST calls with NOTION_API_TOKEN, so
+// we pace them ourselves.
 const notionPacer = worker.pacer("notion", {
 	allowedRequests: 3,
 	intervalMs: 1000,
@@ -172,8 +172,8 @@ async function buildChangesAndReconcile(
 	const fxRatesDataSourceId = process.env.FX_RATES_DATA_SOURCE_ID;
 
 	// Notion failures below are intentionally NOT swallowed: a broken Notion path
-	// (unset ZAPIER_NOTION_CONNECTION_ID, a 404 from a database not shared with the
-	// Zapier Notion connection, an expired connection) is a misconfiguration that
+	// (unset NOTION_API_TOKEN, a 404 from a database not shared with the
+	// notion-worker-automations integration, a revoked token) is a misconfiguration that
 	// must fail the sync loudly — otherwise the run reports HEALTHY while silently
 	// writing no relations. When a *_DATA_SOURCE_ID env var is unset, the matching
 	// enrichment is intentionally skipped (no throw); when it is set but the call
@@ -231,7 +231,7 @@ async function buildChangesAndReconcile(
  * Failing (rather than warn-and-continue) is deliberate: it turns an otherwise
  * invisible misconfiguration into a failed sync run visible in `ntn workers sync
  * status`. The hint points at the two things that actually break this path:
- * the data source id and whether the Zapier Notion connection can see it.
+ * the data source id and whether the Notion integration can see it.
  */
 async function withNotionContext<T>(
 	label: string,
@@ -242,7 +242,7 @@ async function withNotionContext<T>(
 		return await fn();
 	} catch (err) {
 		throw new Error(
-			`${label} failed: ${(err as Error).message} — verify ZAPIER_NOTION_CONNECTION_ID is set and that the Zapier Notion connection is shared with the database referenced by ${dataSourceEnvVar} (Notion: ••• → Connections).`,
+			`${label} failed: ${(err as Error).message} — verify NOTION_API_TOKEN is set and that the notion-worker-automations integration is shared with the database referenced by ${dataSourceEnvVar} (Notion: ••• → Connections).`,
 		);
 	}
 }

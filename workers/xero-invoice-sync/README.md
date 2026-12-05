@@ -9,12 +9,12 @@ the existing `Xero work.flowers` connection — no direct Xero OAuth setup is
 required.
 
 The auxiliary Notion REST calls (reading the Companies / FX Rates indexes and
-writing the `Company` / `Currency` relations) also go through the Zapier SDK,
-using a **Notion connection** in Zapier. This means the worker does **not**
-require a separate `NOTION_API_TOKEN` internal integration — Zapier injects the
-connection's Notion OAuth credentials on each request. (The managed
-`Sales Invoices` database writes are handled by the Notion Workers platform
-itself and never used that token.)
+writing the `Company` / `Currency` relations) go **directly** to
+api.notion.com with `NOTION_API_TOKEN`, the shared `notion-worker-automations`
+integration. They used to go through a Zapier Notion connection, but every
+`sdk.fetch` bills one Zapier task, so since Dec 2026 only Xero goes through
+Zapier. (The managed `Sales Invoices` database writes are handled by the
+Notion Workers platform itself and never used that token.)
 
 ## Capabilities
 
@@ -68,9 +68,9 @@ For each upserted invoice, the worker resolves and sets two relations via
 ```
 src/
 ├── index.ts        # Worker, managed DB schema, pacers, syncs
-├── zapier.ts       # Shared Zapier SDK instance (auth for Xero + Notion fetch)
+├── zapier.ts       # Shared Zapier SDK instance (auth for Xero)
 ├── xero.ts         # Direct Xero REST API calls via zapier.fetch
-├── notion.ts       # Notion REST client via zapier.fetch (no NOTION_API_TOKEN)
+├── notion.ts       # Direct Notion REST client (NOTION_API_TOKEN)
 ├── companies.ts    # Domain normalization + Companies/FX-Rates indexes
 └── reconcile.ts    # Notion API updates for Company + Currency relations
 ```
@@ -89,7 +89,7 @@ Set via `ntn workers env set`. All are required except where noted.
 | `ZAPIER_CLIENT_ID` | From `npx zapier-sdk create-client-credentials`. |
 | `ZAPIER_CLIENT_SECRET` | Same as above. Secret is shown once — save immediately. |
 | `XERO_ZAPIER_CONNECTION_ID` | The Xero connection ID in Zapier (`02336808-1736-878b-a0a8-87e02bb0aec3` for `Xero work.flowers`). |
-| `ZAPIER_NOTION_CONNECTION_ID` | The Notion connection ID in Zapier (`02b73654-15c8-85c3-b16a-07304d2beb17` for `work.flowers`). The Notion OAuth grant for this connection must have access to the managed Sales Invoices DB, the Companies DB, and the FX Rates DB. (Cannot use a `NOTION_`-prefixed name — that prefix is reserved by the Notion Workers platform.) |
+| `NOTION_API_TOKEN` | The shared `notion-worker-automations` integration token (1Password item `notion-worker-automations`, field `credential`). The integration must be shared with the managed Sales Invoices DB, the Companies DB and the FX Rates DB. |
 | `XERO_ORGANIZATION_ID` | The Xero tenant ID (`62699a8c-3351-40e8-9265-bdca5e037b03` for work.flowers). |
 | `COMPANIES_DATA_SOURCE_ID` | `21991b07-11ac-80b0-b787-000b3d3995f6` |
 | `FX_RATES_DATA_SOURCE_ID` | `19391b07-11ac-80b9-abab-000b44470272` |
@@ -104,12 +104,9 @@ ntn workers deploy                 # creates the managed Sales Invoices DB
 
 In Notion: open the new Sales Invoices database and:
 
-1. Make sure the **Notion connection in Zapier** has access to the new DB, the
-   Companies DB, and the FX Rates DB. When authorizing the Notion connection in
-   Zapier, share those pages/databases with it (Notion's OAuth flow asks which
-   pages to grant). To grant access to a database created after the connection
-   was authorized, open it in Notion → `•••` → `Connections` → add the Zapier
-   Notion connection.
+1. Make sure the **`notion-worker-automations` integration** has access to the
+   new DB, the Companies DB, and the FX Rates DB: open each in Notion →
+   `•••` → `Connections` → add it (or move the DB under a page it already has).
 2. Add the user-managed properties listed above (`Company`, `Currency`, `FX Rate (USD)`, `Amount (USD)`).
 
 Then set the remaining secrets and trigger the backfill:
@@ -135,7 +132,7 @@ ntn workers sync trigger <key>        # run now
 
 Common reasons relations stay empty:
 
-- The Zapier Notion connection doesn't have access to the Companies / FX Rates DB.
+- The `notion-worker-automations` integration doesn't have access to the Companies / FX Rates / Sales Invoices DB (the sync fails with a 404).
 - `SALES_INVOICES_DATA_SOURCE_ID` not set.
 - Brand-new invoice — its page doesn't exist when reconciliation runs in the same cycle. The relation is set on the next cycle (~15 min lag).
 - No `AccountNumber` and no resolvable non-generic domain on the Xero contact — `Matched Domain` will be empty.

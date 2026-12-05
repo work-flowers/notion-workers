@@ -1,50 +1,74 @@
-import { type Pacer, requireEnv, sdk } from "./zapier.js";
+import type { Pacer } from "./zapier.js";
 
 /**
- * READMEs from the Zap source-of-truth repo, read through the Zapier GitHub
- * connection rather than a PAT.
+ * READMEs from the Zap source-of-truth repo, read directly from GitHub.
  *
- * The connection carries the `repo` scope, so this keeps working if the repo is
- * made private, and it runs at the authenticated 5000 req/hour rather than the
- * anonymous 60/hour — which matters because workers share egress IPs.
+ * These used to go through the Zapier GitHub connection with `sdk.fetch`, but
+ * every `sdk.fetch` bills one Zapier task (Dec 2026), and a cold cycle made ~97
+ * of them. Now:
+ *
+ * - The API is used only to pin the cycle to a commit and list the root: two
+ *   calls per execution. The repo is public, so these work anonymously (60/hour
+ *   per egress IP, which workers share); set `GITHUB_TOKEN` (a fine-grained PAT,
+ *   read-only on this repo) for 5000/hour, and it is required if the repo is
+ *   ever made private.
+ * - File contents come from raw.githubusercontent.com, which is not counted
+ *   against the API limit. They are read at the listed commit sha, never at
+ *   `main`: the raw CDN caches branch URLs for minutes, and a stale `zap.json`
+ *   cached under a directory's new tree sha would stick until it next changed.
  */
 
 const GITHUB_API = "https://api.github.com";
-
-function connectionId(): string {
-	return requireEnv("ZAPIER_GITHUB_CONNECTION_ID");
-}
+const GITHUB_RAW = "https://raw.githubusercontent.com";
 
 function repo(): string {
 	return process.env.ZAP_DOCS_REPO ?? "work-flowers/zapier-sdk";
 }
 
-async function githubFetch(path: string, accept: string, pacer?: Pacer): Promise<Response> {
+function authHeaders(): Record<string, string> {
+	const token = process.env.GITHUB_TOKEN;
+	return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function githubFetch(url: string, accept: string, pacer?: Pacer): Promise<Response> {
 	if (pacer) await pacer.wait();
-	return sdk().fetch(`${GITHUB_API}${path}`, {
+	return fetch(url, {
 		method: "GET",
-		connection: connectionId(),
-		headers: { Accept: accept },
+		headers: {
+			Accept: accept,
+			"User-Agent": "notion-worker-zapier-durables-docs",
+			"X-GitHub-Api-Version": "2022-11-28",
+			...authHeaders(),
+		},
 	});
 }
 
+async function failure(res: Response, url: string): Promise<Error> {
+	const body = await res.text().catch(() => "");
+	const hint =
+		res.status === 403 || res.status === 429
+			? " (rate limited? set GITHUB_TOKEN on the worker)"
+			: "";
+	return new Error(`GitHub ${res.status} on ${url}${hint}: ${body.slice(0, 300)}`);
+}
+
 async function githubJson<T>(path: string, pacer?: Pacer): Promise<T> {
-	const res = await githubFetch(path, "application/vnd.github+json", pacer);
-	if (!res.ok) {
-		const body = await res.text().catch(() => "");
-		throw new Error(`GitHub ${res.status} on ${path}: ${body.slice(0, 300)}`);
-	}
+	const url = `${GITHUB_API}${path}`;
+	const res = await githubFetch(url, "application/vnd.github+json", pacer);
+	if (!res.ok) throw await failure(res, url);
 	return (await res.json()) as T;
 }
 
-/** Raw file contents, or undefined if the file does not exist (404). */
-async function githubRaw(path: string, pacer?: Pacer): Promise<string | undefined> {
-	const res = await githubFetch(path, "application/vnd.github.raw+json", pacer);
+/** Raw file contents at a commit, or undefined if the file does not exist (404). */
+async function githubRaw(
+	ref: string,
+	filePath: string,
+	pacer?: Pacer,
+): Promise<string | undefined> {
+	const url = `${GITHUB_RAW}/${repo()}/${ref}/${filePath}`;
+	const res = await githubFetch(url, "text/plain", pacer);
 	if (res.status === 404) return undefined;
-	if (!res.ok) {
-		const body = await res.text().catch(() => "");
-		throw new Error(`GitHub ${res.status} on ${path}: ${body.slice(0, 300)}`);
-	}
+	if (!res.ok) throw await failure(res, url);
 	return await res.text();
 }
 
@@ -110,19 +134,29 @@ function extractWorkflowIds(zapJson: unknown): string[] {
 /** A directory entry from the repo listing: its name and its current tree sha. */
 export type RepoDirEntry = { name: string; sha?: string };
 
+/** The listing, and the commit it was taken at, which `readRepoDir` reads from. */
+export type RepoListing = { ref: string; entries: RepoDirEntry[] };
+
 /**
- * List the Zap directories, one call, no contents.
+ * List the Zap directories at the head of `main`: two API calls, no contents.
  *
  * Split from reading them so `zapsSync` can spread a cold cycle over several
  * executions — reading all 48 directories in one execution is ~97 GitHub calls,
  * which is what put the sync past its timeout. See `readRepoDir`.
  */
-export async function listRepoDirs(pacer?: Pacer): Promise<RepoDirEntry[]> {
+export async function listRepoDirs(pacer?: Pacer): Promise<RepoListing> {
 	const slug = repo();
-	const entries = await githubJson<ContentEntry[]>(`/repos/${slug}/contents/`, pacer);
-	return entries
-		.filter((e) => e.type === "dir" && !e.name.startsWith("."))
-		.map((e) => ({ name: e.name, sha: e.sha }));
+	const head = await githubJson<{ sha: string }>(`/repos/${slug}/commits/main`, pacer);
+	const entries = await githubJson<ContentEntry[]>(
+		`/repos/${slug}/contents/?ref=${head.sha}`,
+		pacer,
+	);
+	return {
+		ref: head.sha,
+		entries: entries
+			.filter((e) => e.type === "dir" && !e.name.startsWith("."))
+			.map((e) => ({ name: e.name, sha: e.sha })),
+	};
 }
 
 /** The repo URL for a directory. Derived, so it needs no call. */
@@ -131,8 +165,8 @@ export function dirHtmlUrl(directory: string): string {
 }
 
 /**
- * Read one Zap directory: its `zap.json`, and its `README.md` if it declares any
- * workflow id. One or two calls.
+ * Read one Zap directory at commit `ref`: its `zap.json`, and its `README.md` if
+ * it declares any workflow id. One or two raw-file reads, no API calls.
  *
  * A directory without a `zap.json`, or whose `zap.json` declares no workflow id,
  * yields `workflowIds: []` — it is not a deployed durable, so nothing can join to
@@ -145,11 +179,11 @@ export function dirHtmlUrl(directory: string): string {
  * happens to touch the directory again.
  */
 export async function readRepoDir(
+	ref: string,
 	directory: string,
 	pacer?: Pacer,
 ): Promise<{ workflowIds: string[]; readme?: string } | undefined> {
-	const slug = repo();
-	const rawZapJson = await githubRaw(`/repos/${slug}/contents/${directory}/zap.json`, pacer);
+	const rawZapJson = await githubRaw(ref, `${directory}/zap.json`, pacer);
 
 	let workflowIds: string[] = [];
 	if (rawZapJson) {
@@ -163,7 +197,7 @@ export async function readRepoDir(
 	if (workflowIds.length === 0) return { workflowIds };
 	return {
 		workflowIds,
-		readme: await githubRaw(`/repos/${slug}/contents/${directory}/README.md`, pacer),
+		readme: await githubRaw(ref, `${directory}/README.md`, pacer),
 	};
 }
 
