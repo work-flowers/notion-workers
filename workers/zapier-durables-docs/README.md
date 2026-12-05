@@ -14,7 +14,7 @@ live here too and moved out on 2026-10-03; see *Error triage* below.
 
 ## What it does
 
-### `zapsSync` — incremental, every 6 hours
+### `zapsSync` — incremental, daily
 
 1. `listWorkflows()` (experimental Zapier SDK) — the row set is exactly what is
    deployed, so non-deployed repo directories and classic Code-step Zaps never
@@ -26,7 +26,7 @@ live here too and moved out on 2026-10-03; see *Error triage* below.
 3. GitHub, for each directory's `zap.json` and `README.md`.
 4. The People database, to resolve the creator's Zapier id to a Notion person.
 
-It runs **every 6 hours**, and a cycle costs upstream calls only for durables that
+It runs **daily** (every 6 hours until 2026-12-05, cut to save Zapier tasks), and a cycle costs upstream calls only for durables that
 have *changed*. Three caches in sync state, each keyed on an identity the cheap
 listing calls already return:
 

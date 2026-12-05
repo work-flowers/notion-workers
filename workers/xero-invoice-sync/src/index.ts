@@ -269,10 +269,12 @@ worker.sync("invoicesBackfill", {
 	},
 });
 
+// Every 12 hours since 2026-12-05 (6h before): each run makes paid Zapier calls
+// to Xero, billed as Zapier tasks since 2026-12-01.
 worker.sync("invoicesDelta", {
 	database: salesInvoices,
 	mode: "incremental",
-	schedule: "6h",
+	schedule: "12h",
 	execute: async (state: DeltaState | undefined) => {
 		const sinceIso = state?.lastSyncIso ?? new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 		const runStartedAt = new Date().toISOString();
