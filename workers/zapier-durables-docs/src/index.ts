@@ -150,8 +150,9 @@ const runs = worker.database("runs", {
 // conservative pacer is not a free choice, and a per-durable cost multiplied by a
 // growing durable count eventually crosses the timeout.
 //
-// githubApi is now 80/min, comfortably inside GitHub's documented authenticated
-// 5000/hour (~83/min), verified against `gh api rate_limit`. zapierApi publishes
+// githubApi is now 80/min. Since Dec 2026 only the listing (two calls per
+// execution) hits the API; directory reads go to raw.githubusercontent.com,
+// which has no API quota, so the pacer mostly bounds raw reads (see github.ts). zapierApi publishes
 // no limit, so 60/min is a doubling rather than a tuned figure — if Zapier starts
 // returning 429s, this is the first place to look.
 const githubApi = worker.pacer("githubApi", { allowedRequests: 80, intervalMs: 60_000 });
@@ -302,7 +303,7 @@ worker.sync("zapsSync", {
 		}
 		const byId = new Map(workflows.map((workflow) => [workflow.id, workflow]));
 
-		const entries = await listRepoDirs(github);
+		const { ref, entries } = await listRepoDirs(github);
 		const entryByName = new Map(entries.map((entry) => [entry.name, entry]));
 
 		const cycle: ZapsCycle = state?.cycle ?? {
@@ -495,7 +496,7 @@ worker.sync("zapsSync", {
 				workflowIds = cached.workflowIds;
 				unchanged = true;
 			} else {
-				const read = await readRepoDir(name, github);
+				const read = await readRepoDir(ref, name, github);
 				// Malformed zap.json — deliberately not cached, so the next cycle
 				// retries rather than remembering the parse failure.
 				if (!read) {
