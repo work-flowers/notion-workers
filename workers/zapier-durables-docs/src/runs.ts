@@ -188,6 +188,31 @@ export async function fetchRunDetail(
 	}
 }
 
+/** A durable run's journal as the task estimate reads it (see `src/usage.ts`). */
+export type DurableRun = {
+	output?: unknown;
+	execution?: { operations?: DurableOperation[] | null } | null;
+};
+
+/**
+ * The raw journal, for the usage sync. `fetchRunDetail` reduces the same
+ * response to counts for the runs database; the estimate needs each step's
+ * name and retries, so it keeps the operations. Undefined on failure, like
+ * `fetchRunDetail`: the run is still counted, with no tasks.
+ */
+export async function fetchDurableRun(durableRunId: string, pacer?: Pacer): Promise<DurableRun | undefined> {
+	const sdk = experimentalSdk() as any;
+	if (pacer) await pacer.wait();
+	try {
+		const response = await sdk.getDurableRun({ run: durableRunId });
+		const data = response?.data;
+		return data ? { output: data.output, execution: { operations: data.execution?.operations ?? [] } } : undefined;
+	} catch (error) {
+		console.warn(`getDurableRun failed for ${durableRunId}:`, error instanceof Error ? error.message : error);
+		return undefined;
+	}
+}
+
 /** Notion rich text caps at 2000 characters per value. */
 const OUTPUT_MAX_CHARS = 1900;
 

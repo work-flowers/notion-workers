@@ -19,6 +19,7 @@ import {
 	normaliseStatus,
 	RUN_STATUS_OPTIONS,
 	runDurationSeconds,
+	fetchDurableRun,
 	type RunDetail,
 	runErrorText,
 	type WorkflowRun,
@@ -30,12 +31,26 @@ import {
 	createAppResolver,
 	editorUrl,
 	formatDependencies,
+	getVersionSourceFiles,
 	getWorkflowVersion,
 	listWorkflowRefs,
 	listWorkflows,
 	triggerAppName,
 	type WorkflowRef,
 } from "./workflows.js";
+import {
+	checkTimeZone,
+	costLoader,
+	freshCostCache,
+	SETTLE_MS,
+	startWalk,
+	stepWalk,
+	type CostCache,
+	type Totals,
+	type Walk,
+	type WorkflowMark,
+	usageKey,
+} from "./usage.js";
 import {
 	contentHash,
 	deletedKeys,
@@ -901,5 +916,227 @@ worker.sync("runsDelta", {
 				? { watermarks }
 				: { watermarks, index, cursor, workflows },
 		};
+	},
+});
+
+// -- Daily task usage -----------------------------------------------------------
+// Estimated Zapier tasks per Zap per day, for the usage dashboard block below.
+// One row per day per Zap; see src/usage.ts for the walk and src/stepCosts.ts
+// for the estimate. Incremental, never replace: Zapier ages runs out of its
+// history, and a sweep would delete the days this database exists to keep.
+//
+// It walks run history separately from runsDelta on purpose: runsDelta caps
+// journal reads per durable (MAX_DETAIL_FETCHES_PER_DURABLE), and a task
+// estimate needs every run's journal. The workflow API reads are not billed as
+// Zapier tasks (checked through the Fivetran connector, 2026-12-05); they
+// cost only this worker's executions.
+
+/** Calendar days are counted in this zone. Changing it rebuilds the history. */
+const usageTimeZone = () => checkTimeZone(process.env.USAGE_TIME_ZONE || "UTC");
+
+/** How far back the first cycle reads. Zapier keeps a limited run history. */
+const usageHistoryDays = () => {
+	const n = Number(process.env.USAGE_HISTORY_DAYS || 35);
+	return Number.isFinite(n) && n > 0 ? Math.min(n, 400) : 35;
+};
+
+const usage = worker.database("usage", {
+	type: "managed",
+	initialTitle: "Zapier Daily Task Usage",
+	primaryKeyProperty: "Key",
+	schema: {
+		properties: {
+			Name: Schema.title(),
+			/** `<day>/<workflow id>`. Equal to the sync's change key, byte for byte. */
+			Key: Schema.richText(),
+			Day: Schema.date(),
+			Zap: Schema.relation("zaps"),
+			/** Kept as text too: a block reads relation ids only, and a deleted Zap
+			 *  loses its relation but keeps its history. */
+			"Zap Name": Schema.richText(),
+			"Workflow ID": Schema.richText(),
+			Runs: Schema.number(),
+			"Skipped Runs": Schema.number(),
+			"Failed Runs": Schema.number(),
+			"Est. Tasks": Schema.number(),
+			"Unmatched Steps": Schema.number(),
+			"Last Run": Schema.date(),
+			"Time Zone": Schema.richText(),
+		},
+	},
+});
+
+/** One execution stops taking new pages after this long, inside the ~300s timeout. */
+const USAGE_EXECUTION_BUDGET_MS = 150_000;
+/** Each run on a page costs one journal read, so pages stay small. */
+const USAGE_RUN_PAGE_SIZE = 25;
+
+type UsageState = {
+	timeZone: string;
+	marks: Record<string, WorkflowMark>;
+	costs: CostCache;
+	/** The cycle in progress, absent between cycles. */
+	cycle?: {
+		cutoff: string;
+		order: Array<{ id: string; name: string }>;
+		index: number;
+		walk?: Walk;
+	};
+};
+
+function usageRow(day: string, wf: { id: string; name: string }, t: Totals, zone: string) {
+	const key = usageKey(day, wf.id);
+	return {
+		type: "upsert" as const,
+		key,
+		properties: {
+			Name: Builder.title(`${wf.name} · ${day}`),
+			Key: Builder.richText(key),
+			Day: Builder.date(day),
+			Zap: [Builder.relation(wf.id)],
+			"Zap Name": Builder.richText(wf.name),
+			"Workflow ID": Builder.richText(wf.id),
+			Runs: Builder.number(t.runs),
+			"Skipped Runs": Builder.number(t.skipped),
+			"Failed Runs": Builder.number(t.failed),
+			"Est. Tasks": Builder.number(t.tasks),
+			"Unmatched Steps": Builder.number(t.unmatched),
+			...(t.last ? { "Last Run": Builder.dateTime(t.last) } : {}),
+			"Time Zone": Builder.richText(zone),
+		},
+	};
+}
+
+worker.sync("usageSync", {
+	database: usage,
+	mode: "incremental",
+	// Daily like the run syncs: a cycle lists every durable's runs, so a
+	// faster schedule multiplies executions. The projection reads full days.
+	schedule: "1d",
+	execute: async (previous: UsageState | undefined) => {
+		const started = Date.now();
+		const zone = usageTimeZone();
+		// A new time zone moves every day boundary, so the history is rebuilt.
+		const state: UsageState =
+			previous && previous.timeZone === zone
+				? { ...previous, costs: freshCostCache(previous.costs) }
+				: { timeZone: zone, marks: {}, costs: freshCostCache(undefined) };
+
+		if (!state.cycle) {
+			const workflows = await listWorkflows(zapierApi);
+			// An empty list is likelier an upstream blip than every Zap deleted,
+			// and it would drop every mark.
+			if (workflows.length === 0) throw new Error("Zapier listed no workflows; skipping this cycle.");
+			const order = workflows.map((wf) => ({ id: wf.id, name: wf.name || wf.id }));
+			// Forget marks for deleted Zaps; their rows stay.
+			const live = new Set(order.map((w) => w.id));
+			for (const id of Object.keys(state.marks)) if (!live.has(id)) delete state.marks[id];
+			state.cycle = {
+				cutoff: new Date(started - SETTLE_MS).toISOString(),
+				order,
+				index: 0,
+			};
+		}
+		const cycle = state.cycle;
+		const historyFloor = new Date(Date.parse(cycle.cutoff) - usageHistoryDays() * 86_400_000).toISOString();
+		const changes: ReturnType<typeof usageRow>[] = [];
+		const outOfBudget = () => Date.now() - started > USAGE_EXECUTION_BUDGET_MS;
+
+		while (cycle.index < cycle.order.length) {
+			const wf = cycle.order[cycle.index];
+			const walk = cycle.walk ?? startWalk(wf.id, state.marks[wf.id], cycle.cutoff, historyFloor);
+			const result = await stepWalk(walk, {
+				timeZone: zone,
+				pageSize: USAGE_RUN_PAGE_SIZE,
+				listRuns: (cursor) => listRunsPage(wf.id, { cursor, pageSize: USAGE_RUN_PAGE_SIZE }, zapierApi),
+				getDurableRun: (id) => fetchDurableRun(id, zapierApi),
+				costsFor: costLoader(state.costs, (version) => getVersionSourceFiles(wf.id, version, zapierApi)),
+				outOfBudget,
+			});
+			for (const [day, totals] of Object.entries(result.finished)) {
+				changes.push(usageRow(day, wf, totals, zone));
+			}
+			if (result.walk) {
+				cycle.walk = result.walk;
+				break;
+			}
+			if (result.mark) state.marks[wf.id] = result.mark;
+			cycle.walk = undefined;
+			cycle.index++;
+			if (outOfBudget()) break;
+		}
+
+		const done = cycle.index >= cycle.order.length;
+		if (done) state.cycle = undefined;
+		console.log(
+			`usageSync: ${changes.length} day rows, ` +
+				(done ? "cycle complete" : `at Zap ${cycle.index + 1}/${cycle.order.length}`),
+		);
+		return { changes, hasMore: !done, nextState: state };
+	},
+});
+
+
+// -- Dashboard ------------------------------------------------------------------
+
+worker.customBlock("usageDashboard", {
+	path: "./blocks/usage-dashboard",
+	command: "npx vite build",
+	output: "dist",
+	version: 1,
+	dataSources: {
+		usage: {
+			name: "Daily task usage",
+			description:
+				"One row per day per Zap, written by this worker's usageSync. Bind the Zapier Daily Task Usage database.",
+			icon: { type: "emoji", emoji: "📊" },
+			properties: {
+				name: { name: "Name", type: "title" },
+				day: { name: "Day", description: "The calendar day the runs fall on.", type: "date" },
+				zapName: { name: "Zap Name", type: "rich_text" },
+				workflowId: { name: "Workflow ID", type: "rich_text" },
+				runs: { name: "Runs", type: "number" },
+				skipped: { name: "Skipped Runs", type: "number" },
+				failed: { name: "Failed Runs", type: "number" },
+				tasks: { name: "Est. Tasks", type: "number" },
+				unmatched: { name: "Unmatched Steps", type: "number" },
+				lastRun: { name: "Last Run", type: "date" },
+				timeZone: { name: "Time Zone", type: "rich_text" },
+			},
+		},
+		zaps: {
+			name: "Zaps",
+			description:
+				"One row per Next Gen Zap that still exists. Bind the Zapier Zaps database this worker manages.",
+			icon: { type: "emoji", emoji: "⚡" },
+			properties: {
+				name: { name: "Name", type: "title" },
+				workflowId: { name: "Workflow ID", type: "rich_text" },
+				status: { name: "Status", description: "Enabled or Disabled.", type: "select" },
+				link: {
+					name: "Link",
+					description: "Where a click on a Zap goes: Editor URL, GitHub URL, or any URL column of your own.",
+					type: "url",
+				},
+			},
+		},
+		log: {
+			name: "Usage log",
+			description:
+				"A database you edit: your plan, readings from Zapier's usage page, and dated notes. Create it by hand; the dashboard can add rows to it.",
+			icon: { type: "emoji", emoji: "🗒️" },
+			properties: {
+				title: { name: "Note", description: "What happened, or what the reading is.", type: "title" },
+				date: {
+					name: "Date",
+					description: "The note's day, the reading's day, or the day a plan starts (its day of the month is the billing day).",
+					type: "date",
+				},
+				kind: { name: "Type", description: "Note, Reading or Plan.", type: "select" },
+				ngzTasks: { name: "Next Gen Zap tasks", description: "A reading: Zapier's figure for Next Gen Zaps.", type: "number" },
+				allTasks: { name: "All tasks", description: "A reading: Zapier's figure for everything.", type: "number" },
+				planTasks: { name: "Plan tasks", description: "A plan: tasks included per billing period.", type: "number" },
+			},
+		},
 	},
 });

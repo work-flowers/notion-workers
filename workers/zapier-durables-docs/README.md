@@ -1,16 +1,24 @@
 # Zapier Durables → Notion database (Worker sync)
 
-Documents every **deployed Zapier Durable** in the work.flowers Zapier account
-as a row in a managed Notion database: metadata as properties, the Zap's README
-from [`work-flowers/zapier-sdk`](https://github.com/work-flowers/zapier-sdk) as
-the page body.
+Documents every **deployed Zapier Durable** in a Zapier account as a row in a
+managed Notion database: metadata as properties, the Zap's README from the
+account's Zap repo (for work.flowers,
+[`work-flowers/zapier-sdk`](https://github.com/work-flowers/zapier-sdk)) as the
+page body.
 
 Feasibility notes and the empirical testing behind these design decisions live
 in [`docs/zapier-durables-docs-worker.md`](../../docs/zapier-durables-docs-worker.md).
 
-Two databases: **Zapier Zaps** (one row per deployed durable) and **Zapier Zap
-Runs** (one row per run, related back to its Zap). Error triage tickets used to
-live here too and moved out on 2026-10-03; see *Error triage* below.
+Three databases: **Zapier Zaps** (one row per deployed durable), **Zapier Zap
+Runs** (one row per run, related back to its Zap) and **Zapier Daily Task
+Usage** (estimated tasks per Zap per day), plus a **usage dashboard** custom
+block over the last. Error triage tickets used to live here too and moved out
+on 2026-10-03; see *Error triage* below.
+
+**Portable.** Nothing in the code names a workspace, repo or database. The same
+worker can be installed for a client who runs Next Gen Zaps: their repo and
+People database are environment variables, and without them it documents the
+Zaps from Zapier alone. See *Installing for a client* below.
 
 ## What it does
 
@@ -151,6 +159,61 @@ and for the Notion-webhook durables it is full page objects including property
 values. Mirroring that would duplicate CRM content into a second place for no
 documentation value.
 
+### `usageSync` and the usage dashboard — daily
+
+Rebuilds the BigQuery task-usage dashboard inside Notion, without BigQuery or
+Fivetran. Zapier bills a Next Gen Zap one task per app action and per
+`sdk.fetch`; it publishes no per-run figure, so the sync **estimates** it:
+
+1. `src/stepCosts.ts` reads each published version's `source_files` and counts
+   the paid calls inside every `ctx.step` (Zapier Tables calls are free). It is
+   a line-for-line port of the Fivetran connector's `step_costs.py`, with the
+   same tests, so the two estimates agree.
+2. For every run, the step journal (`getDurableRun`) says which steps ran and
+   how often they retried. A step's paid calls count once per attempt. A step
+   the source doesn't account for is counted under `Unmatched Steps`.
+3. Runs are added up per Zap per calendar day, in `USAGE_TIME_ZONE`, into one
+   row per day per Zap. The key is `<day>/<workflow id>`.
+
+Each cycle walks every durable's runs newest first, down to where the last
+cycle stopped (a per-Zap mark in sync state), so a run is read once. Runs from
+the last 15 minutes wait for the next cycle, so they have settled. The first
+cycle reads `USAGE_HISTORY_DAYS` back (default 35). Like the run syncs it is
+incremental and never sweeps: Zapier ages runs out, and the days must stay.
+
+It walks separately from `runsDelta` because the delta caps journal reads per
+durable, and an estimate needs every run's journal. The workflow API reads are
+free of Zapier tasks (checked through the Fivetran connector on 2026-12-05);
+they cost only this worker's executions.
+
+**The dashboard** (`blocks/usage-dashboard`, custom block `usageDashboard`)
+binds three data sources: the usage database, the Zaps database (for names,
+on/off state and links) and a **Usage log** you create by hand. It shows the
+current billing period's total and projection, the last 7 days' rate, budget
+left a day, a running total against the previous period and an even pace to
+plan, daily bars with a click-to-open breakdown, what rose and fell, tasks per
+run, runs per day, a per-Zap table, Zapier's own readings against the estimate,
+and dated notes. Readings and notes can be added from the block.
+
+The Usage log is an ordinary database with these columns:
+
+| Column | Type | Use |
+|---|---|---|
+| Note | Title | What happened, or a label for the reading |
+| Date | Date | The note's day, the reading's day, or the day a plan starts |
+| Type | Select: `Note`, `Reading`, `Plan` | |
+| Next Gen Zap tasks | Number | A reading: Zapier's NGZ figure for the period to date |
+| All tasks | Number | A reading: Zapier's figure for everything |
+| Plan tasks | Number | A plan: tasks included per billing period |
+
+The newest `Plan` row sets the plan, and its date's day of the month is the
+billing day. Without one, periods run by calendar month with no budget.
+
+The block reads in 7-day windows (a query returns at most 999 rows), so a
+period and its predecessor take about ten queries. Develop it outside Notion
+with `npm run dev:block --workspace=notion-worker-zapier-durables-docs` and
+open `/?mock` (add `&theme=dark`).
+
 ## Design decisions worth knowing
 
 - **Join on `workflow_id` from `zap.json`**, not on names and not on the
@@ -265,7 +328,7 @@ Zapier task (Dec 2026).
 - `NOTION_API_TOKEN`: the shared `notion-worker-automations` integration, which
   must be shared with the People database (the creator lookup reads it).
 - `GITHUB_TOKEN` (optional, recommended): a fine-grained PAT with read-only
-  Contents on `work-flowers/zapier-sdk`. Without it the two listing calls per
+  Contents on the `ZAP_DOCS_REPO` repo. Without it the two listing calls per
   execution run anonymously at 60/hour per (shared) egress IP; file reads go to
   raw.githubusercontent.com and need no token while the repo is public.
 
@@ -276,8 +339,36 @@ ntn workers env set ZAPIER_CLIENT_ID=xxx
 ntn workers env set ZAPIER_CLIENT_SECRET=xxx
 ```
 
-Optional overrides: `ZAP_DOCS_REPO` (default `work-flowers/zapier-sdk`) and
-`NOTION_PEOPLE_DATA_SOURCE_ID` (default is the work.flowers People data source).
+Per-install settings. **None has a default**, so one install can never read
+another's repo or workspace:
+
+| Variable | Without it | work.flowers value |
+|---|---|---|
+| `ZAP_DOCS_REPO` | No README bodies or GitHub URLs; Zaps come from Zapier alone | `work-flowers/zapier-sdk` |
+| `NOTION_PEOPLE_DATA_SOURCE_ID` | `Creator` stays empty (`Creator ID` still shows) | `a0791b07-11ac-8364-9113-07ea21165718` |
+| `USAGE_TIME_ZONE` | Days are counted in UTC | `Asia/Singapore` |
+| `USAGE_HISTORY_DAYS` | The first usage cycle reads 35 days | (default) |
+
+The People data source needs a `Zapier User ID` text column and a `Person`
+people column. Changing `USAGE_TIME_ZONE` later rebuilds the usage history
+from what Zapier still holds.
+
+### Installing for a client
+
+1. A Zapier client credential for the client's account (`ZAPIER_CLIENT_ID`,
+   `ZAPIER_CLIENT_SECRET`), and their Zap repo in `ZAP_DOCS_REPO` if they have
+   one (one repo per client, from `zapier-durables-template`).
+2. Copy this worker into the client's own workers repo and deploy it from
+   there, with its own `workers.json` (never copy ours). This repo's
+   `deploy.sh` only deploys into work.flowers. Set the variables above.
+3. Trigger `zapsSync`, `runsBackfill` and `usageSync` once.
+4. Create the Usage log database with a `Plan` row, add the
+   `usageDashboard` block to a page and bind its three sources.
+
+**One gap for clients:** the `Apps` and `Connections` multi-select options in
+`src/options.ts` are workFlowers' apps and aliases, and Notion silently drops a
+value that isn't declared. A client's own apps show as blank cells (with a
+warning in the run logs) until they are added there.
 
 > **`@zapier/zapier-sdk` is pinned to `^0.91.0` on purpose.** The Code Workflows
 > methods do not exist in `0.53.x` (what most of this repo pins), and `1.x`
@@ -288,6 +379,7 @@ Optional overrides: `ZAP_DOCS_REPO` (default `work-flowers/zapier-sdk`) and
 ```shell
 npm run check --workspace=notion-worker-zapier-durables-docs
 npm test --workspace=notion-worker-zapier-durables-docs
+npm run build:block --workspace=notion-worker-zapier-durables-docs
 ```
 
 ## Deploy
@@ -308,6 +400,7 @@ Then preview before letting anything write:
 ```shell
 ntn workers sync trigger zapsSync    --preview
 ntn workers sync trigger runsDelta   --preview
+ntn workers sync trigger usageSync   --preview
 ```
 
 > Preview renders **properties only** — page content is never shown, so an empty
