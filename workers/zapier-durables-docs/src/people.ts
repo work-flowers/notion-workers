@@ -25,12 +25,12 @@ const ZAPIER_USER_ID_PROPERTY = "Zapier User ID";
 const PERSON_PROPERTY = "Person";
 
 /**
- * The People data source, from `NOTION_PEOPLE_DATA_SOURCE_ID`. Unset means no
+ * The People data source, from `PEOPLE_DATA_SOURCE_ID`. Unset means no
  * lookup: `Creator` stays empty and `Creator ID` still shows the Zapier id.
  * No default, so a client install never queries another workspace's database.
  */
 function peopleDataSourceId(): string | undefined {
-	return process.env.NOTION_PEOPLE_DATA_SOURCE_ID?.trim() || undefined;
+	return process.env.PEOPLE_DATA_SOURCE_ID?.trim() || undefined;
 }
 
 /**

@@ -10,7 +10,7 @@ is in `AGENTS.md`. This file covers only what is specific to this worker.
 - **GitHub** — the repo in `ZAP_DOCS_REPO` (here `work-flowers/zapier-sdk`),
   `zap.json` and `README.md` per directory. Read-only, called directly (API for the listing, raw.githubusercontent.com
   for files), not through Zapier: see `src/github.ts`.
-- **Notion People** data source in `NOTION_PEOPLE_DATA_SOURCE_ID` (here
+- **Notion People** data source in `PEOPLE_DATA_SOURCE_ID` (here
   `a0791b07-11ac-8364-9113-07ea21165718`) — read-only, to resolve a creator.
 - **Zapier Code Workflow runs** (`listWorkflowRuns`) — read-only.
 - **Managed database "Zapier Zaps"** — written only through `zapsSync`.
@@ -27,8 +27,9 @@ out)* below before re-adding anything like it.
 ## Non-obvious constraints
 
 **This worker is meant to be installed for clients too, so it carries no
-work.flowers defaults.** `ZAP_DOCS_REPO`, `NOTION_PEOPLE_DATA_SOURCE_ID` and
-`USAGE_TIME_ZONE` are env vars with no fallback (they defaulted to our repo and
+work.flowers defaults.** `ZAP_DOCS_REPO`, `PEOPLE_DATA_SOURCE_ID` and
+`USAGE_TIME_ZONE` are env vars with no fallback (the People one can't start
+with `NOTION_`: Notion reserves that prefix and rejects `env set`) (they defaulted to our repo and
 People database until 2026-12-09). Our deployed worker must have them set
 before any deploy of that change, or `zapsSync` blanks every `GitHub URL` and
 `Creator` (bodies are safe: an absent README sends no body). Don't add a

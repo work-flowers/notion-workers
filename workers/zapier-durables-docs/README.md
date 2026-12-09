@@ -345,7 +345,7 @@ another's repo or workspace:
 | Variable | Without it | work.flowers value |
 |---|---|---|
 | `ZAP_DOCS_REPO` | No README bodies or GitHub URLs; Zaps come from Zapier alone | `work-flowers/zapier-sdk` |
-| `NOTION_PEOPLE_DATA_SOURCE_ID` | `Creator` stays empty (`Creator ID` still shows) | `a0791b07-11ac-8364-9113-07ea21165718` |
+| `PEOPLE_DATA_SOURCE_ID` | `Creator` stays empty (`Creator ID` still shows) | `a0791b07-11ac-8364-9113-07ea21165718` |
 | `USAGE_TIME_ZONE` | Days are counted in UTC | `Asia/Singapore` |
 | `USAGE_HISTORY_DAYS` | The first usage cycle reads 35 days | (default) |
 
