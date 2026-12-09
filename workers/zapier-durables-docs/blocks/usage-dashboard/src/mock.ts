@@ -41,7 +41,7 @@ export function mockData(picked: string | null): AppData {
 	ZAPS.forEach((z, i) => {
 		const id = `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`
 		if (z.status !== "deleted") {
-			zaps.push({ workflowId: id, name: z.name, status: z.status ?? "Enabled", link: `https://zapier.com/workflow/${id}` })
+			zaps.push({ workflowId: id, name: z.name, status: z.status ?? "Enabled", pageId: `mock-${id}` })
 		}
 		for (const day of dayRange(earliest, today)) {
 			// Turned off three weeks ago; deleted a month ago.

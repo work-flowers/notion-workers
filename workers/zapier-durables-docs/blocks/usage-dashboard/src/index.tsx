@@ -1,6 +1,6 @@
 import "@notionhq/custom-blocks/nds.css"
 import { NotionDataSource, type DataSourceQueryItem, type DataSourceQueryOptions } from "@notionhq/custom-blocks/data-sources"
-import { openExternalUrl } from "@notionhq/custom-blocks/navigation"
+import { openPage } from "@notionhq/custom-blocks/navigation"
 import { createPage } from "@notionhq/custom-blocks/pages"
 import { NotionCustomBlock, useQuerySubscription, useTheme } from "@notionhq/custom-blocks/react"
 import { StrictMode, useMemo, useState } from "react"
@@ -127,7 +127,7 @@ function Dashboard() {
 
 	const actions: Actions = {
 		pickPeriod: (start) => setPicked(start),
-		openUrl: (url) => void openExternalUrl(url),
+		openZap: (pageId) => void openPage(NotionDataSource.fromKey("zaps").page(pageId), { mode: "side_peek" }),
 		addLog: async (entry: NewLogEntry) => {
 			const result = await createPage({
 				parent: NotionDataSource.fromKey("log"),
@@ -162,7 +162,7 @@ function MockRoot() {
 				data={data}
 				actions={{
 					pickPeriod: setPicked,
-					openUrl: (u) => window.open(u, "_blank"),
+					openZap: (pageId) => console.info("open Zap page", pageId),
 					addLog: async () => "The mock has no database to write to.",
 				}}
 			/>
@@ -187,7 +187,7 @@ const empty = (status: "loading" | "error", message?: string): AppData => {
 	}
 }
 
-const noActions: Actions = { pickPeriod: () => {}, openUrl: () => {}, addLog: async () => null }
+const noActions: Actions = { pickPeriod: () => {}, openZap: () => {}, addLog: async () => null }
 
 function NotionRoot() {
 	const fallbackTheme = window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light"

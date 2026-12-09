@@ -71,8 +71,8 @@ test("summary: totals, 7-day rates, projection and the same point last period", 
 		rows.push(row(`2026-12-${String(d).padStart(2, "0")}`, "off", 7))
 	}
 	const state = zapStates([
-		{ workflowId: "a", name: "A", status: "Enabled", link: null },
-		{ workflowId: "off", name: "Off", status: "Disabled", link: null },
+		{ workflowId: "a", name: "A", status: "Enabled", pageId: null },
+		{ workflowId: "off", name: "Off", status: "Disabled", pageId: null },
 	])
 	const period = periodOf("2026-12-09", 2)
 	const s = summarize(rows, period, "2026-12-09", { plan: 2000, billingDay: 2 }, state, "2026-11-02")
@@ -118,7 +118,7 @@ test("movers compare the last 7 full days with the 7 before", () => {
 })
 
 test("a Zap missing from the Zaps database reads as deleted, unless none loaded", () => {
-	const s = zapStates([{ workflowId: "a", name: "A", status: "Enabled", link: null }])
+	const s = zapStates([{ workflowId: "a", name: "A", status: "Enabled", pageId: null }])
 	assert.equal(s("a"), "active")
 	assert.equal(s("gone"), "deleted")
 	assert.equal(zapStates(null)("gone"), "active")

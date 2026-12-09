@@ -26,7 +26,8 @@ export type Zap = {
 	workflowId: string;
 	name: string;
 	status: string | null;
-	link: string | null;
+	/** The Zap's row in the Zaps database, opened in a side peek on click. */
+	pageId: string | null;
 };
 
 export type LogKind = "Note" | "Reading" | "Plan";

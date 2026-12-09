@@ -188,7 +188,7 @@ they cost only this worker's executions.
 
 **The dashboard** (`blocks/usage-dashboard`, custom block `usageDashboard`)
 binds three data sources: the usage database, the Zaps database (for names
-and on/off state; a click on a Zap name opens its row there) and a **Usage log** you create by hand. It shows the
+and on/off state; a click on a Zap name opens its row there in a side peek) and a **Usage log** you create by hand. It shows the
 current billing period's total and projection, the last 7 days' rate, budget
 left a day, a running total against the previous period and an even pace to
 plan, daily bars with a click-to-open breakdown, what rose and fell, tasks per

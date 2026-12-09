@@ -56,7 +56,7 @@ export type NewLogEntry = {
 
 export type Actions = {
 	pickPeriod: (start: string | null) => void
-	openUrl: (url: string) => void
+	openZap: (pageId: string) => void
 	/** Resolves to an error message, or null on success. */
 	addLog: (entry: NewLogEntry) => Promise<string | null>
 }
@@ -152,7 +152,7 @@ function Dashboard({ data, actions }: { data: AppData; actions: Actions }) {
 	const settings = settingsFrom(data.log)
 	const state = useMemo(() => zapStates(data.zaps), [data.zaps])
 	const rows = useMemo(() => (scope === "active" ? data.rows.filter((r) => state(r.workflowId) === "active") : data.rows), [data.rows, scope, state])
-	const links = useMemo(() => new Map((data.zaps ?? []).map((z) => [z.workflowId, z.link])), [data.zaps])
+	const links = useMemo(() => new Map((data.zaps ?? []).map((z) => [z.workflowId, z.pageId])), [data.zaps])
 
 	const { today, period } = data
 	const summary = summarize(rows, period, today, settings, state, data.earliest)
@@ -199,8 +199,8 @@ function Dashboard({ data, actions }: { data: AppData; actions: Actions }) {
 	const stackSeries = stacked.series.map((s, i) => ({ ...s, cssVar: s.id === "__other" ? "--series-other" : SERIES_VARS[i] }))
 
 	const open = (id: string) => {
-		const link = links.get(id)
-		return link ? () => actions.openUrl(link) : undefined
+		const pageId = links.get(id)
+		return pageId ? () => actions.openZap(pageId) : undefined
 	}
 
 	const latest = dataThrough(data.rows)
