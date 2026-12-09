@@ -1118,11 +1118,6 @@ worker.customBlock("usageDashboard", {
 				name: { name: "Name", type: "title" },
 				workflowId: { name: "Workflow ID", type: "rich_text" },
 				status: { name: "Status", description: "Enabled or Disabled.", type: "select" },
-				link: {
-					name: "Link",
-					description: "Where a click on a Zap goes: Editor URL, GitHub URL, or any URL column of your own.",
-					type: "url",
-				},
 			},
 		},
 		log: {

@@ -103,7 +103,7 @@ function Dashboard() {
 	const usage = useWindows(windows)
 
 	const zapList = useMemo(
-		() => (zaps.status === "error" ? null : zaps.items.map((item) => toZap(getter(item))).filter((z) => z !== null)),
+		() => (zaps.status === "error" ? null : zaps.items.map((item) => toZap(item.page.target.pageId, getter(item))).filter((z) => z !== null)),
 		[zaps.items, zaps.status],
 	)
 

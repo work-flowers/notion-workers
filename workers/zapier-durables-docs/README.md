@@ -187,13 +187,18 @@ free of Zapier tasks (checked through the Fivetran connector on 2026-12-05);
 they cost only this worker's executions.
 
 **The dashboard** (`blocks/usage-dashboard`, custom block `usageDashboard`)
-binds three data sources: the usage database, the Zaps database (for names,
-on/off state and links) and a **Usage log** you create by hand. It shows the
+binds three data sources: the usage database, the Zaps database (for names
+and on/off state; a click on a Zap name opens its row there) and a **Usage log** you create by hand. It shows the
 current billing period's total and projection, the last 7 days' rate, budget
 left a day, a running total against the previous period and an even pace to
 plan, daily bars with a click-to-open breakdown, what rose and fell, tasks per
 run, runs per day, a per-Zap table, Zapier's own readings against the estimate,
-and dated notes. Readings and notes can be added from the block.
+and dated notes. Readings and notes can be added from the block. Every chart
+shows the day's figures in a tooltip on hover.
+
+Add it as a block on a page (type `/` and pick it), not as a custom view on a
+database: a view binds only its own database, so the other two sources stay
+unbound and the dashboard has nothing to load.
 
 The Usage log is an ordinary database with these columns:
 

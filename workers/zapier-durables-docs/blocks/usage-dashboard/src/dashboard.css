@@ -277,13 +277,83 @@ body {
 	stroke-dasharray: 5 4;
 }
 
-/* Invisible hover targets carrying each point's <title>. */
-.tu-hit-dot {
-	fill: transparent;
+/* Invisible hover targets. */
+/* ---- Tooltip ---- */
+
+.tu-crosshair {
+	stroke: var(--ink-muted);
+	stroke-width: 1;
+	stroke-dasharray: 3 3;
+	pointer-events: none;
 }
 
-.tu-hit-dot:hover {
+.tu-dot {
 	fill: currentColor;
+	stroke: var(--bg-elevated);
+	stroke-width: 2;
+	pointer-events: none;
+}
+
+.tu-tip {
+	position: absolute;
+	z-index: 10;
+	min-width: 160px;
+	max-width: 280px;
+	padding: var(--spacing-8) var(--spacing-12);
+	border: 1px solid var(--border-primary);
+	border-radius: 8px;
+	background: var(--bg-elevated);
+	box-shadow: 0 4px 16px color-mix(in oklab, black 14%, transparent);
+	color: var(--content-primary);
+	font-size: 12px;
+	line-height: 1.4;
+	pointer-events: none;
+	white-space: nowrap;
+}
+
+.tu-tip-title {
+	margin-bottom: 4px;
+	font-weight: 600;
+}
+
+.tu-tip-row {
+	display: grid;
+	grid-template-columns: 14px 1fr auto;
+	gap: 6px;
+	align-items: center;
+}
+
+.tu-tip-label {
+	overflow: hidden;
+	color: var(--content-primary);
+	text-overflow: ellipsis;
+}
+
+.tu-tip-value {
+	color: var(--content-primary);
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+	text-align: right;
+}
+
+.tu-tip-row.is-muted .tu-tip-label,
+.tu-tip-row.is-muted .tu-tip-value {
+	color: var(--ink-muted);
+	font-weight: 400;
+}
+
+.tu-tip-foot {
+	margin-top: 4px;
+	color: var(--ink-muted);
+	white-space: normal;
+}
+
+.tu-stack {
+	transition: opacity 80ms;
+}
+
+.tu-chart svg:hover g:not(.is-hover) > .tu-stack {
+	opacity: 0.55;
 }
 
 .tu-hit {
@@ -298,6 +368,7 @@ body {
 	fill: var(--series-1);
 }
 
+.tu-day.is-hover .tu-bar,
 .tu-day:hover .tu-bar {
 	opacity: 0.78;
 }

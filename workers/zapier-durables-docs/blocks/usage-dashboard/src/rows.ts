@@ -74,14 +74,21 @@ export function toUsage(get: Getter): UsageRow | null {
 	}
 }
 
-export function toZap(get: Getter): Zap | null {
+/**
+ * A block can't navigate inside Notion, so a Zap opens through
+ * `openExternalUrl` with the row's own page URL, which Notion routes back to
+ * the page.
+ */
+export const notionPageUrl = (pageId: string) => `https://www.notion.so/${pageId.replace(/-/g, "")}`
+
+export function toZap(pageId: string, get: Getter): Zap | null {
 	const workflowId = text(get("workflowId")).trim()
 	if (!workflowId) return null
 	return {
 		workflowId,
 		name: text(get("name")).trim(),
 		status: selectName(get("status")),
-		link: url(get("link")),
+		link: pageId ? notionPageUrl(pageId) : null,
 	}
 }
 
