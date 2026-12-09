@@ -98,6 +98,23 @@ block surgery via the Notion REST API, which does not accept markdown, so it
 would also mean writing our own markdown-to-blocks conversion and losing mermaid
 and table support.
 
+**One README Notion can't parse stalls the whole `zapsSync`, and the status
+error will point somewhere else.** From 2026-12-05 to 2026-12-09 every run
+failed (~600 in a row) while `ntn workers sync status` blamed `GitHub 502 on
+…/commits/main`. That message was stale: one transient 502 at the moment the
+real trouble began. The Worker side succeeded every run and returned the same
+batch; the platform rejected it with `Markdown diff failed during
+parse_markdown`, visible only as `lastSystemErrorMessage` in `sync status
+zapsSync --json`. Because the batch never commits, the cursor never moves and
+no other row is written. The cause was one paragraph in a Zap README that wrote
+Markdown v2 tags literally inside code spans (`<b>`, `<mention …>`, `$…$`);
+rewording it (zapier-sdk #378) cleared it on the next run. Diagnose with
+`ntn workers runs logs <run-id>`: the same keys in every run's output, with a
+`pageContentMarkdown` on one of them, means that README is the culprit. Clearing
+the existing page body does not help; the README has to change. The public
+`PATCH /v1/pages/{id}/markdown` accepted the same text, so it is not a way to
+reproduce this.
+
 **Multi-select options are a closed set, not seeds.** The platform silently
 drops a value that is not a declared option in `src/options.ts` — it does not
 error and does not create the option, it just writes the cell empty. A new app
