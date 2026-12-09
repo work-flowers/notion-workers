@@ -151,18 +151,21 @@ function Dashboard({ data, actions }: { data: AppData; actions: Actions }) {
 
 	const settings = settingsFrom(data.log)
 	const state = useMemo(() => zapStates(data.zaps), [data.zaps])
+	// The toggle narrows the per-Zap views only. The tiles, running total and
+	// daily bars always count every Zap, since that is what Zapier bills, and
+	// the projection's rate is already limited to Zaps still turned on.
 	const rows = useMemo(() => (scope === "active" ? data.rows.filter((r) => state(r.workflowId) === "active") : data.rows), [data.rows, scope, state])
 	const links = useMemo(() => new Map((data.zaps ?? []).map((z) => [z.workflowId, z.pageId])), [data.zaps])
 
 	const { today, period } = data
-	const summary = summarize(rows, period, today, settings, state, data.earliest)
+	const summary = summarize(data.rows, period, today, settings, state, data.earliest)
 	const through = summary.isCurrent ? today : period.end
 	const prev = previousPeriod(period, settings.billingDay)
 	const periods = periodsBetween(data.earliest ?? today, today, settings.billingDay)
 	const noteDays = new Set(notes(data.log).map((n) => n.date!))
 
 	// -- Running total --------------------------------------------------------------
-	const cum = cumulative(rows, period, settings.billingDay, through)
+	const cum = cumulative(data.rows, period, settings.billingDay, through)
 	const todayIndex = cum.findIndex((c) => c.day === today)
 	const days = cum.map((c) => c.day)
 	const lines = [
@@ -186,8 +189,8 @@ function Dashboard({ data, actions }: { data: AppData; actions: Actions }) {
 	]
 
 	// -- Daily bars -----------------------------------------------------------------
-	const daily = dailyTasks(rows, period.start, period.end)
-	const ghost = dailyTasks(rows, prev.start, prev.end)
+	const daily = dailyTasks(data.rows, period.start, period.end)
+	const ghost = dailyTasks(data.rows, prev.start, prev.end)
 	const future = new Set(days.filter((d) => d > today))
 	const breakdown = day ? dayBreakdown(rows, day, state, data.zaps) : null
 
