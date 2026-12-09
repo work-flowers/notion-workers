@@ -151,21 +151,22 @@ function Dashboard({ data, actions }: { data: AppData; actions: Actions }) {
 
 	const settings = settingsFrom(data.log)
 	const state = useMemo(() => zapStates(data.zaps), [data.zaps])
-	// The toggle narrows the per-Zap views only. The tiles, running total and
-	// daily bars always count every Zap, since that is what Zapier bills, and
-	// the projection's rate is already limited to Zaps still turned on.
+	// The toggle filters every figure except the projection and the budget
+	// left, which are about the bill: every Zap's tasks so far plus the rate of
+	// Zaps still turned on, whatever the toggle says.
 	const rows = useMemo(() => (scope === "active" ? data.rows.filter((r) => state(r.workflowId) === "active") : data.rows), [data.rows, scope, state])
 	const links = useMemo(() => new Map((data.zaps ?? []).map((z) => [z.workflowId, z.pageId])), [data.zaps])
 
 	const { today, period } = data
-	const summary = summarize(data.rows, period, today, settings, state, data.earliest)
+	const summary = summarize(rows, period, today, settings, state, data.earliest)
+	const bill = scope === "all" ? summary : summarize(data.rows, period, today, settings, state, data.earliest)
 	const through = summary.isCurrent ? today : period.end
 	const prev = previousPeriod(period, settings.billingDay)
 	const periods = periodsBetween(data.earliest ?? today, today, settings.billingDay)
 	const noteDays = new Set(notes(data.log).map((n) => n.date!))
 
 	// -- Running total --------------------------------------------------------------
-	const cum = cumulative(data.rows, period, settings.billingDay, through)
+	const cum = cumulative(rows, period, settings.billingDay, through)
 	const todayIndex = cum.findIndex((c) => c.day === today)
 	const days = cum.map((c) => c.day)
 	const lines = [
@@ -179,7 +180,7 @@ function Dashboard({ data, actions }: { data: AppData; actions: Actions }) {
 						cssVar: "--series-1",
 						dashed: true,
 						// From today's total, at the active-Zap rate for each day after it.
-						values: cum.map((c) => (c.day < today ? null : summary.tasks + summary.rate7Active * (c.index - todayIndex))),
+						values: cum.map((c) => (c.day < today ? null : bill.tasks + bill.rate7Active * (c.index - todayIndex))),
 					},
 				]
 			: []),
@@ -189,8 +190,8 @@ function Dashboard({ data, actions }: { data: AppData; actions: Actions }) {
 	]
 
 	// -- Daily bars -----------------------------------------------------------------
-	const daily = dailyTasks(data.rows, period.start, period.end)
-	const ghost = dailyTasks(data.rows, prev.start, prev.end)
+	const daily = dailyTasks(rows, period.start, period.end)
+	const ghost = dailyTasks(rows, prev.start, prev.end)
 	const future = new Set(days.filter((d) => d > today))
 	const breakdown = day ? dayBreakdown(rows, day, state, data.zaps) : null
 
@@ -265,9 +266,9 @@ function Dashboard({ data, actions }: { data: AppData; actions: Actions }) {
 				{summary.isCurrent ? (
 					<Tile
 						label="Projected for the period"
-						value={fmt(summary.projected)}
-						sub={summary.plan !== null ? `${signed(summary.projected - summary.plan, fmt)} against the plan` : `${summary.daysLeft} days left`}
-						tone={summary.plan === null ? undefined : summary.projected > summary.plan ? "bad" : "good"}
+						value={fmt(bill.projected)}
+						sub={`${scope === "active" ? "All Zaps · " : ""}${bill.plan !== null ? `${signed(bill.projected - bill.plan, fmt)} against the plan` : `${bill.daysLeft} days left`}`}
+						tone={bill.plan === null ? undefined : bill.projected > bill.plan ? "bad" : "good"}
 					/>
 				) : (
 					<Tile label="Average a day" value={fmt1(summary.averagePerDay)} sub={`over ${summary.daysElapsed} days`} />
@@ -278,19 +279,19 @@ function Dashboard({ data, actions }: { data: AppData; actions: Actions }) {
 					sub={`${signed(summary.rate7 - summary.ratePrev7, fmt1)} on the 7 before`}
 					tone={summary.rate7 > summary.ratePrev7 ? "bad" : "good"}
 				/>
-				{summary.isCurrent && summary.budgetPerDayLeft !== null ? (
+				{bill.isCurrent && bill.budgetPerDayLeft !== null ? (
 					<Tile
 						label="Budget left a day"
-						value={fmt1(Math.max(0, summary.budgetPerDayLeft))}
-						sub={`${fmt(Math.max(0, summary.plan! - summary.tasks))} left over ${summary.daysLeft + 1} days`}
-						tone={summary.budgetPerDayLeft < summary.rate7Active ? "bad" : "good"}
+						value={fmt1(Math.max(0, bill.budgetPerDayLeft))}
+						sub={`${fmt(Math.max(0, bill.plan! - bill.tasks))} left over ${bill.daysLeft + 1} days`}
+						tone={bill.budgetPerDayLeft < bill.rate7Active ? "bad" : "good"}
 					/>
 				) : (
 					<Tile label="Runs" value={fmt(summary.runs)} sub={summary.unmatched ? `${fmt(summary.unmatched)} steps not costed` : "every step costed"} />
 				)}
 			</div>
 
-			<Card title="Running total" sub={`The projection carries on at the last 7 days' rate for Zaps still turned on (${fmt1(summary.rate7Active)} a day).`}>
+			<Card title="Running total" sub={`The projection carries on at the last 7 days' rate for Zaps still turned on (${fmt1(bill.rate7Active)} a day).`}>
 				<LineChart days={days} series={lines} label="Running total of tasks this period" />
 			</Card>
 
