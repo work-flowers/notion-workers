@@ -22,6 +22,7 @@ worker.customBlock("newsletterDashboard", {
 	command: "npx vite build",
 	output: "dist",
 	version: 1,
+	grants: [{ action: "page.read", resource: "data_sources" }],
 	dataSources: {
 		sends: {
 			name: "Newsletter sends",

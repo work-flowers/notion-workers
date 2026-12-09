@@ -1084,6 +1084,11 @@ worker.customBlock("usageDashboard", {
 	command: "npx vite build",
 	output: "dist",
 	version: 1,
+	// Reads all three sources; writes only new Usage log rows (readings, notes).
+	grants: [
+		{ action: "page.read", resource: "data_sources" },
+		{ action: "page.insert", resource: "data_source:log" },
+	],
 	dataSources: {
 		usage: {
 			name: "Daily task usage",

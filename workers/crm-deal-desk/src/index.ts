@@ -36,6 +36,12 @@ worker.customBlock("dealDesk", {
 	command: "npx vite build",
 	output: "dist",
 	version: 1,
+	grants: [
+		{ action: "page.read", resource: "data_sources" },
+		{ action: "page.insert", resource: "data_sources" },
+		{ action: "page.update", resource: "data_sources" },
+		{ action: "user", resource: "workspace" },
+	],
 	dataSources: {
 		deals: {
 			name: "Deals",

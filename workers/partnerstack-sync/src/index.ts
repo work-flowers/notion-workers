@@ -289,6 +289,7 @@ worker.customBlock("programSummary", {
 	command: "npx vite build",
 	output: "dist",
 	version: 1,
+	grants: [{ action: "page.read", resource: ["data_sources", "containing_page"] }],
 	dataSources: {
 		programs: {
 			name: "PartnerStack Programs",
