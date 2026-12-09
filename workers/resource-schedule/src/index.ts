@@ -32,6 +32,7 @@ worker.customBlock("resourceSchedule", {
 	command: "npx vite build",
 	output: "dist",
 	version: 1,
+	grants: [{ action: "page", resource: "data_sources" }],
 	dataSources: {
 		bookings: {
 			name: "Bookings",

@@ -400,17 +400,14 @@ buries the one-word fix.
 
 ## What a block cannot do
 
-**It cannot open a Notion page.** This is settled — don't spend time on it. The
-sandbox→host protocol (`dist/protocol/messages/sandboxToHost.d.ts`) permits
-exactly eight messages: `connect`, `createPage`, `getPage`, `getUser`,
-`listUsers`, `queryDataSource`, `resize`, `updatePage`. No navigate or open
-message exists, public or internal, and the package README lists top-level
-navigation, `window.open` and auth redirects as forbidden. A `target="_blank"`
-anchor was tried in Notion and does nothing.
-
-Practical consequence: don't render links to Notion pages. Let Notion's own
-relation cell do the navigating. (Copy-to-clipboard-on-click was built as a
-workaround and rejected as more surprising than useful.)
+**Opening a Notion page: use `openPage`** (`@notionhq/custom-blocks/navigation`,
+0.8.0). `openPage(NotionDataSource.fromKey(key).page(pageId), { mode:
+"side_peek" })` opens a row of a bound data source in a side peek
+(`"center_peek"` also works); it needs `page.read` on that source. This note
+used to say a block could not open a page at all: that was true of the earlier
+protocol, not of 0.8. `openExternalUrl` is for external URLs only and goes
+through a confirmation prompt, so don't route Notion links through it.
+`zapier-durables-docs`'s usage dashboard opens Zap rows this way.
 
 **`ntn workers deploy` uploads only what git would track.** It discovers files
 through git and skips anything ignored, including entries in

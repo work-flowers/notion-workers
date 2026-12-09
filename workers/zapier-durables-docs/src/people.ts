@@ -21,12 +21,16 @@ import type { Pacer } from "./zapier.js";
  * API version that 404s on data-source endpoints.
  */
 
-const PEOPLE_DATA_SOURCE_ID_DEFAULT = "a0791b07-11ac-8364-9113-07ea21165718";
 const ZAPIER_USER_ID_PROPERTY = "Zapier User ID";
 const PERSON_PROPERTY = "Person";
 
-function peopleDataSourceId(): string {
-	return process.env.NOTION_PEOPLE_DATA_SOURCE_ID ?? PEOPLE_DATA_SOURCE_ID_DEFAULT;
+/**
+ * The People data source, from `PEOPLE_DATA_SOURCE_ID`. Unset means no
+ * lookup: `Creator` stays empty and `Creator ID` still shows the Zapier id.
+ * No default, so a client install never queries another workspace's database.
+ */
+function peopleDataSourceId(): string | undefined {
+	return process.env.PEOPLE_DATA_SOURCE_ID?.trim() || undefined;
 }
 
 /**
@@ -39,12 +43,14 @@ function peopleDataSourceId(): string {
  * `person.email` is present on the query response.
  */
 async function queryPeople(zapierUserId: string, pacer?: Pacer): Promise<string | undefined> {
+	const dataSourceId = peopleDataSourceId();
+	if (!dataSourceId) return undefined;
 	if (pacer) await pacer.wait();
 
 	// Only Person is read; from Notion-Version 2026-12-01 an unlisted
 	// property reads back as absent.
 	const data = await queryDataSource(
-		peopleDataSourceId(),
+		dataSourceId,
 		{
 			filter: {
 				property: ZAPIER_USER_ID_PROPERTY,

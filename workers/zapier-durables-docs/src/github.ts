@@ -21,8 +21,20 @@ import type { Pacer } from "./zapier.js";
 const GITHUB_API = "https://api.github.com";
 const GITHUB_RAW = "https://raw.githubusercontent.com";
 
+/**
+ * `owner/name` of the repo holding one directory per Zap, from
+ * `ZAP_DOCS_REPO`. Unset means no repo: the Zaps database is built from Zapier
+ * alone, with no README bodies or GitHub URLs. No default, so a client install
+ * can never read someone else's repo by accident.
+ */
+export function configuredRepo(): string | undefined {
+	return process.env.ZAP_DOCS_REPO?.trim() || undefined;
+}
+
 function repo(): string {
-	return process.env.ZAP_DOCS_REPO ?? "work-flowers/zapier-sdk";
+	const slug = configuredRepo();
+	if (!slug) throw new Error("ZAP_DOCS_REPO is not set");
+	return slug;
 }
 
 function authHeaders(): Record<string, string> {
@@ -145,6 +157,8 @@ export type RepoListing = { ref: string; entries: RepoDirEntry[] };
  * which is what put the sync past its timeout. See `readRepoDir`.
  */
 export async function listRepoDirs(pacer?: Pacer): Promise<RepoListing> {
+	// No repo configured: an empty listing, so every workflow is a leftover.
+	if (!configuredRepo()) return { ref: "", entries: [] };
 	const slug = repo();
 	const head = await githubJson<{ sha: string }>(`/repos/${slug}/commits/main`, pacer);
 	const entries = await githubJson<ContentEntry[]>(

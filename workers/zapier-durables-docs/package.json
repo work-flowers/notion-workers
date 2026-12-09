@@ -5,8 +5,10 @@
 	"type": "module",
 	"scripts": {
 		"build": "tsc",
-		"check": "tsc --noEmit",
-		"test": "node --import tsx --test src/*.test.ts"
+		"check": "tsc --noEmit && tsc -p blocks/usage-dashboard/tsconfig.json --noEmit",
+		"test": "node --import tsx --test src/*.test.ts blocks/usage-dashboard/src/*.test.ts",
+		"build:block": "vite build --config blocks/usage-dashboard/vite.config.ts",
+		"dev:block": "vite --config blocks/usage-dashboard/vite.config.ts"
 	},
 	"engines": {
 		"node": ">=22.0.0",
@@ -14,12 +16,19 @@
 	},
 	"devDependencies": {
 		"@types/node": "^22.9.0",
+		"@types/react": "^19.2.17",
+		"@types/react-dom": "^19.2.3",
+		"@vitejs/plugin-react": "6.1.1",
 		"tsx": "^4.20.6",
-		"typescript": "^5.8.0"
+		"typescript": "^5.8.0",
+		"vite": "8.3.1"
 	},
 	"dependencies": {
-		"@notionhq/workers": "0.8.12",
+		"@notionhq/custom-blocks": "0.8.0",
+		"@notionhq/workers": "0.9.14",
 		"@work-flowers/notion-worker-shared": "*",
-		"@zapier/zapier-sdk": "^0.91.0"
+		"@zapier/zapier-sdk": "^0.91.0",
+		"react": "^19.2.8",
+		"react-dom": "^19.2.8"
 	}
 }

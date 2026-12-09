@@ -113,6 +113,23 @@ export async function getWorkflowVersion(
 	}
 }
 
+/**
+ * One published version's source files, for the usage sync's step-cost
+ * estimate. Unlike `getWorkflowVersion` this names the version, because a run
+ * is costed against the version it ran on, not the current one. Throws on
+ * failure: an empty source would cache every step as unmatched.
+ */
+export async function getVersionSourceFiles(
+	workflowId: string,
+	versionId: string,
+	pacer?: Pacer,
+): Promise<Record<string, unknown>> {
+	const sdk = experimentalSdk() as any;
+	if (pacer) await pacer.wait();
+	const response = await sdk.getWorkflowVersion({ workflow: workflowId, version: versionId });
+	return (response?.data?.source_files ?? {}) as Record<string, unknown>;
+}
+
 /** `"WebHookCLIAPI@1.1.1"` -> `"WebHook"`. Falls back to the raw value. */
 export function triggerAppName(selectedApi: string | undefined): string {
 	if (!selectedApi) return "";
