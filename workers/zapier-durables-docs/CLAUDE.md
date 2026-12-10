@@ -49,7 +49,11 @@ per-Zap mark (`high`, `day`, `totals`) carries the cutoff day's partial totals
 into the next cycle, so a day split across two cycles is summed, not
 overwritten. A run still in flight at the cutoff is counted as it stood.
 The estimator in `src/stepCosts.ts` is a port of the Fivetran connector's
-`step_costs.py` (`ESTIMATOR_VERSION`); change both together.
+`step_costs.py` (`ESTIMATOR_VERSION`); change both together. The same goes for
+`estimateRun`'s run rule, which mirrors that connector's `run_task_estimate`
+view (failed and exhausted steps cost 0, a completed step costs its paid calls
+once, from 2026-12-10). Bump `RUN_PRICING_VERSION` when it changes: the next
+cycle then drops every mark and rewrites the history in place.
 
 **`@zapier/zapier-sdk` must stay on `^0.91.0`.** The Code Workflows methods do
 not exist in `0.53.x` (which most other workers here pin — a caret on a `0.x`
