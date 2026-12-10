@@ -67,19 +67,35 @@ test("days are Singapore calendar days", () => {
 	assert.equal(dayIn("2026-12-08T16:00:00Z", "UTC"), "2026-12-08");
 });
 
-test("estimateRun counts retries, ignores waits and flags unknown steps", () => {
+test("estimateRun counts each succeeded step once, ignores waits and flags unknown steps", () => {
 	const detail: DurableRun = {
 		execution: {
 			operations: [
-				{ name: "find-row", type: "step", retry_count: 0 },
-				{ name: "update-page", type: "step", retry_count: 1 },
+				{ name: "find-row", type: "step", status: "completed", retry_count: 0 },
+				// Succeeded on its second attempt: the failed first attempt was free.
+				{ name: "update-page", type: "step", status: "completed", retry_count: 1 },
 				{ name: "pause", type: "wait" },
 				{ name: "mystery", type: "step" },
 			],
 		},
 	};
-	assert.deepEqual(estimateRun(detail, COSTS), { tasks: 4, unmatched: 1 });
+	assert.deepEqual(estimateRun(detail, COSTS), { tasks: 2, unmatched: 1 });
 	assert.deepEqual(estimateRun(undefined, COSTS), { tasks: 0, unmatched: 0 });
+});
+
+test("estimateRun prices failed and exhausted steps at 0", () => {
+	const detail: DurableRun = {
+		execution: {
+			operations: [
+				{ name: "update-page", type: "step", status: "completed", retry_count: 0 },
+				{ name: "update-page", type: "step", status: "exhausted", retry_count: 5 },
+				{ name: "update-page", type: "step", status: "failed", retry_count: 0 },
+				// Still unmatched when it failed: the gap shows either way.
+				{ name: "mystery", type: "step", status: "failed" },
+			],
+		},
+	};
+	assert.deepEqual(estimateRun(detail, COSTS), { tasks: 2, unmatched: 1 });
 });
 
 test("a first walk covers history back to the floor and splits days", async () => {

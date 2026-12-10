@@ -42,6 +42,7 @@ import {
 	checkTimeZone,
 	costLoader,
 	freshCostCache,
+	RUN_PRICING_VERSION,
 	SETTLE_MS,
 	startWalk,
 	stepWalk,
@@ -973,6 +974,8 @@ const USAGE_RUN_PAGE_SIZE = 25;
 
 type UsageState = {
 	timeZone: string;
+	/** `RUN_PRICING_VERSION` the history was written under; absent means 1. */
+	pricing?: number;
 	marks: Record<string, WorkflowMark>;
 	costs: CostCache;
 	/** The cycle in progress, absent between cycles. */
@@ -1016,11 +1019,13 @@ worker.sync("usageSync", {
 	execute: async (previous: UsageState | undefined) => {
 		const started = Date.now();
 		const zone = usageTimeZone();
-		// A new time zone moves every day boundary, so the history is rebuilt.
+		// A new time zone moves every day boundary, and a new pricing rule changes
+		// every day's estimate, so either one rebuilds the history. Rows are upserts
+		// on the same keys, so a rebuild overwrites them in place.
 		const state: UsageState =
-			previous && previous.timeZone === zone
+			previous && previous.timeZone === zone && (previous.pricing ?? 1) === RUN_PRICING_VERSION
 				? { ...previous, costs: freshCostCache(previous.costs) }
-				: { timeZone: zone, marks: {}, costs: freshCostCache(undefined) };
+				: { timeZone: zone, pricing: RUN_PRICING_VERSION, marks: {}, costs: freshCostCache(undefined) };
 
 		if (!state.cycle) {
 			const workflows = await listWorkflows(zapierApi);

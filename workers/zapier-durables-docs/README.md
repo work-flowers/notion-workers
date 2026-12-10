@@ -170,8 +170,11 @@ Fivetran. Zapier bills a Next Gen Zap one task per app action and per
    a line-for-line port of the Fivetran connector's `step_costs.py`, with the
    same tests, so the two estimates agree.
 2. For every run, the step journal (`getDurableRun`) says which steps ran and
-   how often they retried. A step's paid calls count once per attempt. A step
-   the source doesn't account for is counted under `Unmatched Steps`.
+   how each one ended. Zapier bills only calls that succeed, so a completed
+   step counts its paid calls once (its earlier failed attempts were free) and
+   a step that ended failed or exhausted counts 0. A bulk or batch call is one
+   task, which is what step 1 counts. A step the source doesn't account for is
+   counted under `Unmatched Steps`.
 3. Runs are added up per Zap per calendar day, in `USAGE_TIME_ZONE`, into one
    row per day per Zap. The key is `<day>/<workflow id>`.
 
@@ -356,7 +359,10 @@ another's repo or workspace:
 
 The People data source needs a `Zapier User ID` text column and a `Person`
 people column. Changing `USAGE_TIME_ZONE` later rebuilds the usage history
-from what Zapier still holds.
+from what Zapier still holds, and so does a deploy that bumps
+`RUN_PRICING_VERSION` in `src/usage.ts` (a change to how a run is priced).
+Rows older than `USAGE_HISTORY_DAYS` keep their old figures, and the oldest
+rebuilt day is partial, since the walk starts partway through it.
 
 ### Installing for a client
 

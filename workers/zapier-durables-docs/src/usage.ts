@@ -97,10 +97,30 @@ export function isSkipped(output: unknown): boolean {
 }
 
 /**
- * Estimated tasks for one run from its step journal: each step's paid calls,
- * once per attempt. Waits and other operation types are free. A step whose
- * name the version's source doesn't account for is counted in `unmatched` and
- * adds nothing, so a gap in the estimate shows rather than hides.
+ * Bumped whenever `estimateRun`'s rule changes, so `usageSync` rebuilds the
+ * history it already wrote instead of mixing two rules in one dashboard.
+ * Separate from `ESTIMATOR_VERSION`, which tracks the step-cost port shared
+ * with the Fivetran connector. 2: failed calls cost 0 (2026-12-10).
+ */
+export const RUN_PRICING_VERSION = 2;
+
+/** Operation statuses whose calls Zapier did not bill: the step never succeeded. */
+const UNBILLED_STATUSES = new Set(["failed", "exhausted"]);
+
+/**
+ * Estimated tasks for one run from its step journal. Zapier bills only calls
+ * that succeed, so a step that ended failed or exhausted costs nothing, and any
+ * other step costs its paid calls once: the attempts before the one that
+ * succeeded failed, so they were free. A bulk or batch call is one task, which
+ * is what the step costs already count. Waits and other operation types are
+ * free. A step whose name the version's source doesn't account for is counted
+ * in `unmatched` and adds nothing, so a gap in the estimate shows rather than
+ * hides.
+ *
+ * Not visible in the journal: a multi-call step whose attempt failed after an
+ * earlier call in it succeeded still paid for that call, so failures in such
+ * steps are slightly understated. Same rule as the Fivetran connector's
+ * `run_task_estimate` view; change both together.
  */
 export function estimateRun(
 	detail: DurableRun | undefined,
@@ -112,7 +132,7 @@ export function estimateRun(
 		if (op.type !== "step" || !op.name) continue;
 		const paid = paidCallsFor(costs, op.name);
 		if (paid === undefined) unmatched++;
-		else tasks += paid * (1 + (op.retry_count ?? 0));
+		else if (!UNBILLED_STATUSES.has(op.status ?? "")) tasks += paid;
 	}
 	return { tasks, unmatched };
 }
