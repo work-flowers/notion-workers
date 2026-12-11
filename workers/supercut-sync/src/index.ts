@@ -6,7 +6,7 @@ import {
 	embedUrl,
 	getOEmbed,
 	getRecording,
-	listOwnedRecordings,
+	listRecordings,
 	listPlaylistRecordings,
 	listPlaylists,
 	shareUrl,
@@ -157,7 +157,9 @@ worker.sync("recordingsSync", {
 });
 
 /**
- * Every recording the token's user owns, tagged with the public topic
+ * Every recording the token's user can access (owned, plus shared with them
+ * since 2026-12-11, e.g. a teammate's videos shared with workspace members), tagged
+ * with the public topic
  * playlists it belongs to, with detail + oEmbed attached. The topic playlists
  * only supply the Playlists category; they don't decide which rows exist.
  *
@@ -168,14 +170,20 @@ worker.sync("recordingsSync", {
 async function collectRecordings(): Promise<Map<string, SyncedRecording>> {
 	const all = await listPlaylists(supercutApi);
 
+	// Both lists must load in full: replace mode archives every row missing
+	// from the batch, so a failed shared fetch has to fail the run (apiGet
+	// throws) rather than sweep the shared rows and their hand-set YouTube
+	// columns. Owned wins on overlap, since its items carry analytics.
 	const found = new Map<string, SyncedRecording>();
-	for (const listing of await listOwnedRecordings(supercutApi)) {
+	const owned = await listRecordings("owned", supercutApi);
+	const shared = await listRecordings("shared", supercutApi);
+	for (const listing of [...shared, ...owned]) {
 		found.set(listing.public_id, { listing, playlists: new Set() });
 	}
 
 	const topics = all.filter((p) => p.is_public);
 	console.log(
-		`recordings: ${found.size} owned; ` +
+		`recordings: ${owned.length} owned, ${shared.length} shared, ${found.size} total; ` +
 			`${topics.length} public topic playlists — ${topics.map((p) => p.name).join(", ")}`,
 	);
 	for (const p of topics) {

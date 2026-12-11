@@ -35,7 +35,7 @@ export interface PlaylistRecording {
 	duration_ms: number | null;
 	workspace_safename: string;
 	position?: number;
-	/** Present on `/recordings` (owned list) items; not on playlist listings. */
+	/** Present on `/recordings` owned-list items; not on playlist listings. */
 	analytics?: RecordingAnalytics | null;
 }
 
@@ -170,15 +170,22 @@ export async function listPlaylistRecordings(
 }
 
 /**
- * Every recording the token's user owns. `/recordings` defaults to the owned
- * list (the alternatives, `watched` and `shared`, are other people's videos).
- * Items carry the same `analytics` block as `/recordings/{id}`.
+ * Which `/recordings` list to read. `owned` is the default; `shared` is other
+ * people's recordings shared with the token's user (for example a teammate's
+ * videos shared with workspace members). `watched` is not used: it is just
+ * viewing history, including other companies' public videos.
  */
-export async function listOwnedRecordings(pacer: Pacer): Promise<PlaylistRecording[]> {
+export type RecordingList = "owned" | "shared";
+
+/**
+ * One `/recordings` list in full. Owned items carry the same `analytics`
+ * block as `/recordings/{id}`; shared items may not.
+ */
+export async function listRecordings(list: RecordingList, pacer: Pacer): Promise<PlaylistRecording[]> {
 	const items: PlaylistRecording[] = [];
 	let cursor: string | null = null;
 	do {
-		const params: Record<string, string> = { limit: String(PAGE_SIZE) };
+		const params: Record<string, string> = { list, limit: String(PAGE_SIZE) };
 		if (cursor) params.cursor = cursor;
 		const page: { data: { items: PlaylistRecording[]; next_cursor: string | null } } = await apiGet(
 			"/v1/recordings",
