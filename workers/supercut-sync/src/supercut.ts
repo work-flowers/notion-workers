@@ -35,6 +35,8 @@ export interface PlaylistRecording {
 	duration_ms: number | null;
 	workspace_safename: string;
 	position?: number;
+	/** Present on `/recordings` list items (all three lists); not on playlist listings. */
+	owner?: { public_id: string; name: string } | null;
 	/** Present on `/recordings` owned-list items; not on playlist listings. */
 	analytics?: RecordingAnalytics | null;
 }
@@ -171,11 +173,12 @@ export async function listPlaylistRecordings(
 
 /**
  * Which `/recordings` list to read. `owned` is the default; `shared` is other
- * people's recordings shared with the token's user (for example a teammate's
- * videos shared with workspace members). `watched` is not used: it is just
- * viewing history, including other companies' public videos.
+ * people's recordings shared with the token's user directly or through a
+ * team. `watched` is viewing history: it is the only list where a teammate's
+ * video reached by public link shows up, but it also holds other companies'
+ * public videos, so callers filter it by owner.
  */
-export type RecordingList = "owned" | "shared";
+export type RecordingList = "owned" | "shared" | "watched";
 
 /**
  * One `/recordings` list in full. Owned items carry the same `analytics`
@@ -196,6 +199,22 @@ export async function listRecordings(list: RecordingList, pacer: Pacer): Promise
 		cursor = page.data.next_cursor;
 	} while (cursor);
 	return items;
+}
+
+/** Public ids of every member of the token's Supercut workspace. */
+export async function listWorkspaceMemberIds(pacer: Pacer): Promise<Set<string>> {
+	const ids = new Set<string>();
+	let cursor: string | null = null;
+	do {
+		const params: Record<string, string> = { limit: "50" };
+		if (cursor) params.cursor = cursor;
+		const page: {
+			data: { members: { user: { public_id: string } }[]; next_cursor: string | null };
+		} = await apiGet("/v1/workspace/members", params, pacer);
+		for (const m of page.data.members) ids.add(m.user.public_id);
+		cursor = page.data.next_cursor;
+	} while (cursor);
+	return ids;
 }
 
 export async function getRecording(publicId: string, pacer: Pacer): Promise<RecordingDetail> {

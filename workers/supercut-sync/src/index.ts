@@ -7,6 +7,7 @@ import {
 	getOEmbed,
 	getRecording,
 	listRecordings,
+	listWorkspaceMemberIds,
 	listPlaylistRecordings,
 	listPlaylists,
 	shareUrl,
@@ -157,8 +158,9 @@ worker.sync("recordingsSync", {
 });
 
 /**
- * Every recording the token's user can access (owned, plus shared with them
- * since 2026-12-11, e.g. a teammate's videos shared with workspace members), tagged
+ * Every recording the token's user can access (since 2026-12-11): owned,
+ * shared with them, and watched recordings owned by a workspace member (a
+ * teammate's video opened by public link is only in `watched`), tagged
  * with the public topic
  * playlists it belongs to, with detail + oEmbed attached. The topic playlists
  * only supply the Playlists category; they don't decide which rows exist.
@@ -170,20 +172,27 @@ worker.sync("recordingsSync", {
 async function collectRecordings(): Promise<Map<string, SyncedRecording>> {
 	const all = await listPlaylists(supercutApi);
 
-	// Both lists must load in full: replace mode archives every row missing
-	// from the batch, so a failed shared fetch has to fail the run (apiGet
-	// throws) rather than sweep the shared rows and their hand-set YouTube
+	// Every list must load in full: replace mode archives every row missing
+	// from the batch, so a failed fetch has to fail the run (apiGet
+	// throws) rather than sweep those rows and their hand-set YouTube
 	// columns. Owned wins on overlap, since its items carry analytics.
 	const found = new Map<string, SyncedRecording>();
 	const owned = await listRecordings("owned", supercutApi);
 	const shared = await listRecordings("shared", supercutApi);
-	for (const listing of [...shared, ...owned]) {
+	// Watched also holds other companies' public videos: keep only those owned
+	// by someone in our Supercut workspace.
+	const members = await listWorkspaceMemberIds(supercutApi);
+	const watched = (await listRecordings("watched", supercutApi)).filter(
+		(r) => r.owner?.public_id != null && members.has(r.owner.public_id),
+	);
+	for (const listing of [...watched, ...shared, ...owned]) {
 		found.set(listing.public_id, { listing, playlists: new Set() });
 	}
 
 	const topics = all.filter((p) => p.is_public);
 	console.log(
-		`recordings: ${owned.length} owned, ${shared.length} shared, ${found.size} total; ` +
+		`recordings: ${owned.length} owned, ${shared.length} shared, ` +
+			`${watched.length} watched from workspace members, ${found.size} total; ` +
 			`${topics.length} public topic playlists — ${topics.map((p) => p.name).join(", ")}`,
 	);
 	for (const p of topics) {
@@ -252,7 +261,9 @@ function toChange(rec: SyncedRecording) {
 			...(thumbnail ? { "Thumbnail URL": Builder.url(thumbnail) } : {}),
 			...(durationMs != null ? { "Duration (s)": Builder.number(Math.round(durationMs / 1000)) } : {}),
 			...(detail ? { Status: Builder.select(detail.status) } : {}),
-			...(detail?.owner?.name ? { Owner: Builder.richText(detail.owner.name) } : {}),
+			...((detail?.owner?.name ?? listing.owner?.name)
+				? { Owner: Builder.richText((detail?.owner?.name ?? listing.owner?.name) as string) }
+				: {}),
 			...(detail?.summary ? { Summary: Builder.richText(truncate(detail.summary)) } : {}),
 			...(detail?.chapters?.length
 				? { Chapters: Builder.richText(truncate(formatChapters(detail.chapters))) }
