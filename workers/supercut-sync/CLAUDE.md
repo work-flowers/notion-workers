@@ -9,7 +9,7 @@ Syncs **every recording owned** by the token's user in the `workflowers`
 Supercut workspace into a worker-managed database, **Supercut Recordings**, one
 page per recording. The database is **private**: since 2026-11-20 it is no
 longer published to the website by Bullet.so, because it now holds client and
-throwaway recordings too. Hourly, replace mode, one batch.
+throwaway recordings too. Every 15 minutes, replace mode, one batch.
 
 Schedule history: hourly until 2026-10-04, then cut to daily for credit cost
 while the page saw little use. **Switched back to hourly on 2026-11-20** so new
@@ -18,6 +18,10 @@ hours (the `supercut-to-youtube` Zap works from these rows). Dennis accepted
 the credit cost: runs took about 0.1–0.2 credits each before 2026-11-20, but
 syncing every owned recording made them about two minutes instead of 34
 seconds, so hourly is very roughly 70–150+ credits a month.
+**Every 15 minutes since 2026-12-11**, at Dennis's request. Measured with
+`ntn workers usage --json` before the change: about 0.21 credits a run
+(~1m50s wall time, ~5 s CPU), 24 runs and ~5 credits a day, so 15 minutes is
+roughly 600 credits (~$6) a month. Runs stay well under the interval.
 
 - **Row set = all owned recordings** (`GET /recordings`, about 40 in
   November 2026). A recording deleted in Supercut is swept on the next run.
@@ -54,7 +58,7 @@ aggregated across versions. These land in **Visits**, **Unique Visits**,
 **Plays** and **Unique Plays**. The block is only present when the token has
 analytics access; when it is missing the four columns are left out of the
 upsert, so the last known counts stay rather than dropping to zero. Counts are
-refreshed once a day with the sync.
+refreshed on every sync run.
 
 Engagement rate (average % watched) is **not** in that block — it needs a
 separate `/recordings/{id}/analytics` call per recording, deliberately not
@@ -80,7 +84,7 @@ thumbnail all resolve the API `public_id` — always use that id.
 
 `pageContentMarkdown` replaces the entire page body every time it is emitted
 (verified in `workers/zapier-durables-docs`), so anything added below the video
-would be wiped daily; it also could not express the old code block's caption.
+would be wiped every run; it also could not express the old code block's caption.
 So the sync **never** sets `pageContentMarkdown`, and `src/body.ts` owns the
 embed block instead: each run it queries the data source, reads each page's
 children, deletes any legacy `bullet:HTML` code block, and appends the embed

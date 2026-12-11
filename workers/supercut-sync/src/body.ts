@@ -5,7 +5,7 @@
  *
  * Why not `pageContentMarkdown` on the sync upsert: it replaces the whole page
  * body every time it is emitted (verified in workers/zapier-durables-docs), so
- * anything a person adds below the video would be wiped daily. So the sync
+ * anything a person adds below the video would be wiped every run. So the sync
  * never touches the body and this pass owns the embed block instead.
  *
  * The pass is idempotent and self-healing (modelled on the retired ga4-sync
