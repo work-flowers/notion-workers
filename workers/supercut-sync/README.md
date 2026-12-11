@@ -2,7 +2,7 @@
 
 A [Notion Worker](https://developers.notion.com/workers/get-started/overview.md) that syncs a curated set of recordings from a [Supercut](https://supercut.ai) workspace into a Notion database — one page per recording, with the recording's thumbnail as the page cover and its embed code in the page body as a code block captioned `bullet:HTML`, ready for [Bullet.so](https://bullet.so) to render.
 
-"Curated" means the recording is in the Supercut playlist named by `WEBSITE_PLAYLIST_ID`. The `recordingsSync` capability runs daily in replace mode, so a recording removed from that playlist is removed from Notion too.
+"Curated" means the recording is in the Supercut playlist named by `WEBSITE_PLAYLIST_ID`. The `recordingsSync` capability runs every 15 minutes in replace mode, so a recording removed from that playlist is removed from Notion too.
 
 | Notion property | Source |
 |---|---|
