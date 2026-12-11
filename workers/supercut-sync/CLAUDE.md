@@ -5,7 +5,7 @@ is in `AGENTS.md`. This file covers only what is specific to this worker.
 
 ## What it does
 
-Syncs **every recording the token's user can access** (owned, plus shared with them since 2026-12-11) in the `workflowers`
+Syncs **every recording the token's user can access** (owned, shared with them, and watched videos owned by a workspace member, since 2026-12-11) in the `workflowers`
 Supercut workspace into a worker-managed database, **Supercut Recordings**, one
 page per recording. The database is **private**: since 2026-11-20 it is no
 longer published to the website by Bullet.so, because it now holds client and
@@ -23,14 +23,17 @@ seconds, so hourly is very roughly 70–150+ credits a month.
 (~1m50s wall time, ~5 s CPU), 24 runs and ~5 credits a day, so 15 minutes is
 roughly 600 credits (~$6) a month. Runs stay well under the interval.
 
-- **Row set = owned + shared recordings** (`GET /recordings` with
-  `list=owned` and `list=shared`; about 40 owned in November 2026). Shared was
-  added 2026-12-11 so a teammate's videos, shared with workspace members by
-  default, sync too. It also picks up anything else shared with Dennis,
-  client videos included, by his choice. `watched` (viewing history) is
-  deliberately left out. Both lists must load or the run fails, since replace
-  mode would otherwise sweep the missing rows and their hand-set YouTube
-  columns. Un-sharing a video removes its row on the next run. A recording deleted in Supercut is swept on the next run.
+- **Row set = owned + shared + watched-from-workspace-members** (`GET
+  /recordings` with `list=owned`, `list=shared` and `list=watched`; about 40
+  owned in November 2026). Added 2026-12-11 so a teammate's videos sync too.
+  **A teammate's video reached by public link is in neither owned nor shared**:
+  the first one had `workspace_access: null` and showed up only in `watched`,
+  after Dennis opened it. Watched also holds other companies' public videos,
+  so it is filtered to owners in `GET /workspace/members`; shared is not
+  filtered and can include client videos, by Dennis's choice. Every list must
+  load or the run fails, since replace mode would otherwise sweep the missing
+  rows and their hand-set YouTube columns. A video drops out (and its row is
+  swept) if it is un-shared or leaves Dennis's watch history. A recording deleted in Supercut is swept on the next run.
   Before 2026-11-20 the row set was a Supercut "Website" playlist (and before
   2026-10-05, "in any public playlist").
 - **No Website gate (since 2026-11-20).** The worker used to read
