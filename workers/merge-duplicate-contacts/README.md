@@ -114,8 +114,8 @@ ntn workers exec previewContactMerge -d '{"sourcePageId":"<contact page id>"}'
 `previewContactMerge` is read-only: it runs the whole decision and plan against real pages
 (including the access check) and returns the patch it would send and whether the source
 would be trashed, without writing anything. A live test means setting `Duplicate of` on a
-throwaway contact; check what else that contact sets off first (project memory
-`test-records.md`).
+throwaway contact; check first what else that contact sets off (other Zaps, automations
+and Workers on Contacts).
 
 ## Cost
 
