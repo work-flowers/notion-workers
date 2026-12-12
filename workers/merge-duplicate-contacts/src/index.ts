@@ -1,5 +1,4 @@
 import { Worker } from "@notionhq/workers";
-import { j } from "@notionhq/workers/schema-builder";
 import { mergeContact } from "./merge.js";
 import { restApi } from "./notion.js";
 import { extractPageId, isEmptyPing } from "./payload.js";
@@ -48,20 +47,13 @@ worker.webhook("onDuplicateOfSet", {
 					`${tag} no page id in a non-empty payload; keys: ${JSON.stringify(Object.keys(event.body ?? {}))}`,
 				);
 			}
-			const result = await mergeContact(api(), pageId);
+			// `{"dryRun": true, "pageId": "..."}` plans the merge and logs it
+			// without writing anything (a tool can't do this: `ntn workers exec`
+			// runs tools without the worker's NOTION_API_TOKEN). A Notion
+			// automation never sends `dryRun`, so this can't skip a real merge.
+			const dryRun = (event.body as any)?.dryRun === true;
+			const result = await mergeContact(api(), pageId, { dryRun });
 			console.log(`${tag} ${JSON.stringify(result)}`);
 		}
-	},
-});
-
-worker.tool("previewContactMerge", {
-	title: "Preview a contact merge",
-	description:
-		"Read-only: shows what merging a Contact into the record its Duplicate of points at would copy, and whether the source would be trashed. Writes nothing.",
-	schema: j.object({
-		sourcePageId: j.string().describe("The Contact page whose Duplicate of is set."),
-	}),
-	execute: async ({ sourcePageId }) => {
-		return JSON.stringify(await mergeContact(api(), sourcePageId, { dryRun: true }), null, 2);
 	},
 });

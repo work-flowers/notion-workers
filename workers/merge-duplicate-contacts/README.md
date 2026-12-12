@@ -108,12 +108,16 @@ responses. The access check names any that are missing.
 
 ```bash
 npm test --workspace=notion-worker-merge-duplicate-contacts   # offline, fake Notion
-ntn workers exec previewContactMerge -d '{"sourcePageId":"<contact page id>"}'
+curl -X POST -H 'Content-Type: application/json' \
+  --data '{"dryRun":true,"pageId":"<contact page id>"}' "<webhook URL>"
+ntn workers runs list   # then: ntn workers runs logs <runId>
 ```
 
-`previewContactMerge` is read-only: it runs the whole decision and plan against real pages
+A `dryRun` POST is read-only: it runs the whole decision and plan against real pages
 (including the access check) and returns the patch it would send and whether the source
-would be trashed, without writing anything. A live test means setting `Duplicate of` on a
+would be trashed, in the run log, without writing anything. It's a webhook body rather than a
+tool because `ntn workers exec` runs tools without the worker's `NOTION_API_TOKEN`. Cloud
+sessions can't reach the webhook host, so send it from a Mac. A live test means setting `Duplicate of` on a
 throwaway contact; check first what else that contact sets off (other Zaps, automations
 and Workers on Contacts).
 
