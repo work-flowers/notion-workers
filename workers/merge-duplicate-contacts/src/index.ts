@@ -48,9 +48,8 @@ worker.webhook("onDuplicateOfSet", {
 				);
 			}
 			// `{"dryRun": true, "pageId": "..."}` plans the merge and logs it
-			// without writing anything (a tool can't do this: `ntn workers exec`
-			// runs tools without the worker's NOTION_API_TOKEN). A Notion
-			// automation never sends `dryRun`, so this can't skip a real merge.
+			// without writing anything. A Notion automation never sends
+			// `dryRun`, so this can't skip a real merge.
 			const dryRun = (event.body as any)?.dryRun === true;
 			const result = await mergeContact(api(), pageId, { dryRun });
 			console.log(`${tag} ${JSON.stringify(result)}`);

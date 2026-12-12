@@ -115,8 +115,7 @@ ntn workers runs list   # then: ntn workers runs logs <runId>
 
 A `dryRun` POST is read-only: it runs the whole decision and plan against real pages
 (including the access check) and returns the patch it would send and whether the source
-would be trashed, in the run log, without writing anything. It's a webhook body rather than a
-tool because `ntn workers exec` runs tools without the worker's `NOTION_API_TOKEN`. Cloud
+would be trashed, in the run log, without writing anything. Cloud
 sessions can't reach the webhook host, so send it from a Mac. A live test means setting `Duplicate of` on a
 throwaway contact; check first what else that contact sets off (other Zaps, automations
 and Workers on Contacts).
