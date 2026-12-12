@@ -123,5 +123,7 @@ and Workers on Contacts).
 ## Cost
 
 No Zapier tasks. Notion Worker credits are $0.01 each and track run time; a merge is
-about 10 to 20 REST calls in a few seconds. Measured per-run cost: see `ntn workers usage`
+about 10 to 20 REST calls in a few seconds. The first live merge (2026-12-12) ran in about
+5 seconds and cost roughly 0.2 to 0.4 credits (usage figures lag, so that is a range).
+The Zap it replaced spent about 60 tasks a week. Re-measure with `ntn workers usage`
 from this directory.
