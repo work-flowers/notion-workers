@@ -106,6 +106,13 @@ async function findHarvestProfile(
 		return null;
 	}
 	const enriched = extractEnrichedFromHarvest(row);
+	// Field names only, no values: the raw REST shape differs from the Zapier
+	// app's, so this is what to read when a field comes back blank.
+	deps.log(
+		`HarvestAPI profile keys: ${Object.keys(row).join(",")}; ` +
+			`experience[0] keys: ${Object.keys(row?.experience?.[0] ?? {}).join(",")}; ` +
+			`jobTitle ${enriched.jobTitle ? "found" : "blank"}`,
+	);
 	if (!enriched.newEmail) {
 		const unwritable = firstString(row?.email, row?.emails?.[0]?.email) ?? "";
 		reasons.push(

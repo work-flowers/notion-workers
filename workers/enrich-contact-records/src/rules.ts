@@ -361,13 +361,29 @@ export function harvestEmail(row: any): string {
   return firstString(ok?.email) ?? "";
 }
 
-/** The current position's employer website, normalised — the open-ended
- *  ("Present") entry first, else the most recent one. */
-export function harvestEmployerDomain(row: any): string {
+/** The current position: the open-ended ("Present") entry first, else the
+ *  most recent one. */
+function harvestCurrentExperience(row: any): any {
   const exp: any[] = Array.isArray(row?.experience) ? row.experience : [];
-  const current =
-    exp.find((e) => /present/i.test(String(e?.endDate?.text ?? ""))) ?? exp[0];
-  return normalizeDomain(firstString(current?.company?.website));
+  return exp.find((e) => /present/i.test(String(e?.endDate?.text ?? ""))) ?? exp[0];
+}
+
+/** The current position's employer website, normalised. */
+export function harvestEmployerDomain(row: any): string {
+  return normalizeDomain(firstString(harvestCurrentExperience(row)?.company?.website));
+}
+
+/** The current job title. The Zapier app's `find_profile` row carries
+ *  `currentJobTitle`; the raw REST profile (which the Worker calls) does not,
+ *  so fall back to `currentPosition[0].position` and then the current
+ *  experience entry's `position`/`title`. Found on the first live run,
+ *  2026-12-14: the Worker left Job Title blank where the Zap filled it. */
+export function harvestJobTitle(row: any): string {
+  const cp = Array.isArray(row?.currentPosition) ? row.currentPosition[0] : row?.currentPosition;
+  const cur = harvestCurrentExperience(row);
+  return (
+    firstString(row?.currentJobTitle, cp?.position, cp?.title, cur?.position, cur?.title) ?? ""
+  );
 }
 
 /** ISO 3166 names HarvestAPI's `location.parsed.country` uses, mapped to the
@@ -427,7 +443,7 @@ export function extractEnrichedFromHarvest(row: any): EnrichedData {
     city: firstString(parsed.city) ?? "",
     newEmail,
     bio: (firstString(row?.about) ?? "").slice(0, BIO_MAX_CHARS),
-    jobTitle: firstString(row?.currentJobTitle) ?? "",
+    jobTitle: harvestJobTitle(row),
     firstName: firstString(row?.firstName) ?? "",
     lastName: firstString(row?.lastName) ?? "",
     allEmails: dedupeAddresses(rawEmails),

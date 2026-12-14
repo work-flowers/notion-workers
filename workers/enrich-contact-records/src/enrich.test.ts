@@ -457,3 +457,19 @@ test("dry run looks everything up and writes nothing", async () => {
 	assert.equal(out.photoToImport, PHOTO);
 	assert.equal((out.plannedPatch as any).properties["Primary Email"].email, "alice.peng@moxa.com");
 });
+
+test("harvestJobTitle falls back from currentJobTitle to the raw REST shapes", async () => {
+	const { harvestJobTitle } = await import("./rules.js");
+	assert.equal(harvestJobTitle({ currentJobTitle: "CTO" }), "CTO");
+	assert.equal(harvestJobTitle({ currentPosition: [{ position: "Head of Ops" }] }), "Head of Ops");
+	assert.equal(
+		harvestJobTitle({
+			experience: [
+				{ position: "Old", endDate: { text: "2020" } },
+				{ position: "Regional Channel Manager, APJ", endDate: { text: "Present" } },
+			],
+		}),
+		"Regional Channel Manager, APJ",
+	);
+	assert.equal(harvestJobTitle({}), "");
+});
