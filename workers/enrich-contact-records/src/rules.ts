@@ -370,7 +370,17 @@ function harvestCurrentExperience(row: any): any {
 
 /** The current position's employer website, normalised. */
 export function harvestEmployerDomain(row: any): string {
-  return normalizeDomain(firstString(harvestCurrentExperience(row)?.company?.website));
+  const fromExperience = firstString(harvestCurrentExperience(row)?.company?.website);
+  if (fromExperience) return normalizeDomain(fromExperience);
+  // The raw REST profile has no `company` on experience entries; it lists the
+  // current employers' sites in a top-level `companyWebsites` instead
+  // (strings or objects: both handled, since only the key name was seen).
+  const sites: any[] = Array.isArray(row?.companyWebsites) ? row.companyWebsites : [];
+  for (const site of sites) {
+    const url = firstString(site, site?.url, site?.website, site?.companyWebsite);
+    if (url) return normalizeDomain(url);
+  }
+  return "";
 }
 
 /** The current job title. The Zapier app's `find_profile` row carries

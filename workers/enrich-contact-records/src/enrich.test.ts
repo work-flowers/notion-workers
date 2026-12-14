@@ -473,3 +473,11 @@ test("harvestJobTitle falls back from currentJobTitle to the raw REST shapes", a
 	);
 	assert.equal(harvestJobTitle({}), "");
 });
+
+test("harvestEmployerDomain falls back to the raw REST companyWebsites", async () => {
+	const { harvestEmployerDomain } = await import("./rules.js");
+	assert.equal(harvestEmployerDomain({ experience: [{ company: { website: "https://www.vanta.com" } }] }), "vanta.com");
+	assert.equal(harvestEmployerDomain({ experience: [{ position: "x" }], companyWebsites: ["https://vanta.com/"] }), "vanta.com");
+	assert.equal(harvestEmployerDomain({ companyWebsites: [{ url: "http://www.vanta.com" }] }), "vanta.com");
+	assert.equal(harvestEmployerDomain({}), "");
+});

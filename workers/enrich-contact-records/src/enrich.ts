@@ -111,6 +111,7 @@ async function findHarvestProfile(
 	deps.log(
 		`HarvestAPI profile keys: ${Object.keys(row).join(",")}; ` +
 			`experience[0] keys: ${Object.keys(row?.experience?.[0] ?? {}).join(",")}; ` +
+			`employer ${enriched.employerDomain || "blank"}; ` +
 			`jobTitle ${enriched.jobTitle ? "found" : "blank"}`,
 	);
 	if (!enriched.newEmail) {
