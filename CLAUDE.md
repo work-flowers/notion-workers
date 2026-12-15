@@ -79,6 +79,16 @@ cd workers && for d in */; do w="${d%/}"; [ -f "$w/workers.json" ] || continue; 
 
 Connection ids (`ZAPIER_*_CONNECTION_ID`) are per worker and per connection, not shared secrets — they name a stored Zapier connection rather than carrying a credential, so they do not need rotating.
 
+## Failing syncs retry forever; the health check pauses them
+
+**A sync whose `execute` throws is retried about every 10 minutes, whatever its `schedule`, with no limit.** The platform has no retry cap, backoff setting (except `RateLimitError` for 429s), auto-pause or failure alert; `TerminalError` exists only for alpha workflows, not syncs; and `sync status`'s "ERROR (threshold: 3)" notifies nobody (checked 2026-12-15, ntn 0.23.38 / SDK 0.9.14). `worker-readme-sync` failed 6,490 times in a row from 2026-10-30 (~1,490 credits a month) and `luma-api-sync` 8,259 before anyone noticed.
+
+- **`.github/workflows/sync-health.yml`** runs `scripts/sync-health-check.mjs` hourly: any enabled sync with **6+ consecutive failures** (about an hour of retries) is paused with `ntn workers sync pause` and gets a row in the Notion **Worker Sync Alerts** database (data source `43791b07-11ac-81cd-9077-000bf5c9db45`), assigned to Dennis. The run then fails, so GitHub emails as well. Already-disabled syncs are skipped.
+- **That write is deliberately not silent** — the exception to the silent-writes rule above, since the notification is the point.
+- **Fix, then resume**: the row's *Resume command* (`ntn workers sync resume <key>` from the worker's dir), then set Status to *Resumed*. If it fails again, the same open row is updated rather than a new one filed.
+- **Actions logs are public** (this repo is public), so the script prints worker and sync names only; error text goes to the Notion row. Keep it that way.
+- Secrets: `NTN_WORKERS_TOKEN` (Workers PAT) and `ALERTS_NOTION_TOKEN` (`notion-worker-automations`, which needs the Alerts database shared with it). Without them the workflow skips with a notice. Run it locally with `node scripts/sync-health-check.mjs --dry-run`.
+
 ## Notion automation webhooks
 
 Workers that receive **Notion database automation** webhooks (via `worker.webhook()`) get Notion's default envelope, **not** a flat body. The triggering page is nested under `data`:

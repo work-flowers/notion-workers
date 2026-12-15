@@ -1,0 +1,71 @@
+# Pauses Notion Worker syncs stuck in a failure loop and files an alert.
+#
+# A sync whose execute() throws is retried about every 10 minutes forever, and
+# the platform has no retry cap, auto-pause or alert. This runs
+# scripts/sync-health-check.mjs hourly: any enabled sync with 6+ consecutive
+# failures is paused and gets a row in the Notion "Worker Sync Alerts"
+# database, assigned to Dennis. The run fails when it paused something, so
+# GitHub emails too.
+#
+# This repo is public, so these logs are public: the script prints worker and
+# sync names only, never error text.
+#
+# Secrets (repo Settings > Secrets and variables > Actions):
+#   NTN_WORKERS_TOKEN    Workers-only personal access token for work.flowers
+#   ALERTS_NOTION_TOKEN  notion-worker-automations integration token; the
+#                        Worker Sync Alerts database must be shared with it
+
+name: Worker sync health
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report only; pause nothing and write no alerts"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-health
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NOTION_WORKSPACE_ID: 9607e18f-5d82-4842-8b96-ca0d32e66011
+      NTN_WORKERS_TOKEN: ${{ secrets.NTN_WORKERS_TOKEN }}
+      ALERTS_NOTION_TOKEN: ${{ secrets.ALERTS_NOTION_TOKEN }}
+    steps:
+      - name: Skip until secrets are set
+        id: secrets
+        run: |
+          if [[ -z "$NTN_WORKERS_TOKEN" || -z "$ALERTS_NOTION_TOKEN" ]]; then
+            echo "::notice::NTN_WORKERS_TOKEN or ALERTS_NOTION_TOKEN is not set; skipping."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.ready == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          node-version: 22
+
+      # Pinned like everything else in this repo; bump deliberately.
+      - name: Install ntn
+        if: steps.secrets.outputs.ready == 'true'
+        run: npm install -g ntn@0.23.38
+
+      - name: Check syncs
+        if: steps.secrets.outputs.ready == 'true'
+        run: node scripts/sync-health-check.mjs ${{ inputs.dry_run && '--dry-run' || '' }}
