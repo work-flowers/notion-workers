@@ -12,3 +12,9 @@ The upsert used to pass `upstreamUpdatedAt` = the directory's latest commit **au
 - Any mapping change in this file (new capability detection, new property) is likewise invisible to the timestamp.
 
 Only one sync writes this database, so the field guarded against nothing. Don't reintroduce it.
+
+## One bad README stalls the whole sync (2026-10-30 to 2026-12-15)
+
+Notion applies the batch as a unit, so a single README its markdown parser rejects fails every row. The run itself still exits 0 with all upserts; the only trace is `lastSystemErrorMessage: "Markdown diff failed during parse_markdown"` in `ntn workers sync status --json`, and the platform retries every ~10 minutes indefinitely (6,489 failures, ~98% of the worker's credits). The culprit was `buttondown-tools/README.md`, an unedited `ntn workers new` scaffold README (raw `<details>`/`<summary>` HTML, `> [!NOTE]` callouts). It only surfaced once `upstreamUpdatedAt` was dropped, because before that Notion skipped almost every body update.
+
+To find a culprit: confirm with a build that sends no `pageContentMarkdown` (a cycle should complete), then bisect by which workers send a body. A temporary env-var allowlist checked in the `pageContentMarkdown` line lets each step be `ntn workers env set` + `sync trigger`, with no redeploy. Fix the README rather than the converter, and never keep a scaffold README in a worker.
