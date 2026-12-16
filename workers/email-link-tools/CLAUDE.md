@@ -8,7 +8,7 @@ what it does; the agent's instructions draft is `agent-instructions.md`.
 - **Tokens.** Agent tool calls get a Notion token with the agent's permissions in
   `NOTION_API_TOKEN`; the shared `createPage`/`updatePage`/`queryDataSource` read it. Don't set
   that one on the worker. Agent tokens can't call `users.list` (403 "Workflow tokens cannot list
-  users"), so `loadWorkspaceUsers` uses `NOTION_USERS_TOKEN` (notion-worker-automations, user-info
+  users"), so `loadWorkspaceUsers` uses `USERS_API_TOKEN` (notion-worker-automations, user-info
   capability), set with `ntn workers env set`.
 - **Ported from** zapier-sdk `email-db-updates` (`workflow.ts`). Kept from it: open-deal rule
   (`CLOSED_DEAL_STATUSES`), `isUsableName`, address-titled nameless contacts, Comment Access

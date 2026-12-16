@@ -4,10 +4,10 @@ A [Notion Worker](https://developers.notion.com/workers) with one tool, `linkEma
 
 It replaces what the [`email-db-updates`](https://github.com/work-flowers/zapier-sdk/tree/main/email-db-updates) Zap does after an Emails page is created. The Zap had to read the Mail block through Notion MCP (it isn't in the public API) and classify unknown addresses with AI by Zapier. The agent already has the thread open, so it passes the headers and makes the one judgement call itself: which unknown addresses are real people, and their names.
 
-No syncs, webhooks or databases. Every read and write uses the Notion token the platform supplies with the agent's own permissions, except one: agent tokens can't list users (`403 Workflow tokens cannot list users`, first live run 2026-12-16), so Internal Recipients needs `NOTION_USERS_TOKEN` on the worker, an integration token with the *read user information including email addresses* capability:
+No syncs, webhooks or databases. Every read and write uses the Notion token the platform supplies with the agent's own permissions, except one: agent tokens can't list users (`403 Workflow tokens cannot list users`, first live run 2026-12-16), so Internal Recipients needs `USERS_API_TOKEN` on the worker, an integration token with the *read user information including email addresses* capability:
 
 ```shell
-ntn workers env set NOTION_USERS_TOKEN="$(op read --account work-flowers.1password.com 'op://Employee/notion-worker-automations/credential')"
+ntn workers env set USERS_API_TOKEN="$(op read --account work-flowers.1password.com 'op://Employee/notion-worker-automations/credential')"
 ```
 
 Without it the call still succeeds, leaves Internal Recipients alone, and says so in `warnings`.
@@ -58,7 +58,7 @@ The result has `success`, `message`, `contacts[]` (`email`, `pageId`, `created`,
 | Companies | `21991b07-11ac-80b0-b787-000b3d3995f6` | edit (create) |
 | Deals | `21a91b07-11ac-808d-9657-000b1390d20b` | read |
 | Email Blocklist | `43891b07-11ac-815a-8b2c-000b09af0516` | read |
-| Workspace members | `users.list` | via `NOTION_USERS_TOKEN`, not the agent |
+| Workspace members | `users.list` | via `USERS_API_TOKEN`, not the agent |
 
 **Email Blocklist** is a Notion database (Pattern + Match Type `Exact` / `Substring`), seeded on 2026-12-16 from the Zapier Table the Zap uses (`01KQY6RB1TJ9X7BAYBRRRKB35S`). Edit it in Notion; the tool reads it on every call.
 

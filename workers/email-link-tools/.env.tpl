@@ -7,4 +7,4 @@ NOTION_API_TOKEN=op://Employee/notion-worker-automations/credential
 
 # Set on the worker too: users.list for Internal Recipients. Agent tokens
 # can't list users (403 "Workflow tokens cannot list users").
-NOTION_USERS_TOKEN=op://Employee/notion-worker-automations/credential
+USERS_API_TOKEN=op://Employee/notion-worker-automations/credential

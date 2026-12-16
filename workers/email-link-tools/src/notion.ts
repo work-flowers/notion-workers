@@ -57,13 +57,14 @@ export async function loadBlocklist(): Promise<Blocklist> {
  *
  * The agent's own token can't do this: Notion answers 403 "Workflow tokens
  * cannot list users" (first live run, 2026-12-16). So it uses
- * NOTION_USERS_TOKEN, an integration token with the "read user information
- * including email addresses" capability, set on the worker. It isn't named
- * NOTION_API_TOKEN because the platform overwrites that one on agent calls.
+ * USERS_API_TOKEN, an integration token with the "read user information
+ * including email addresses" capability, set on the worker. It isn't NOTION_API_TOKEN
+ * because the platform overwrites that one on agent calls, and it can't start
+ * with NOTION_ because `ntn workers env set` reserves that prefix.
  */
 export async function loadWorkspaceUsers(): Promise<Map<string, string>> {
-	const token = process.env.NOTION_USERS_TOKEN;
-	if (!token) throw new Error("NOTION_USERS_TOKEN is not set on the worker");
+	const token = process.env.USERS_API_TOKEN;
+	if (!token) throw new Error("USERS_API_TOKEN is not set on the worker");
 	const map = new Map<string, string>();
 	let cursor: string | null = null;
 	do {
