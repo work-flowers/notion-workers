@@ -11,7 +11,7 @@
  * rank workflows; reconcile against Zapier's own totals.
  *
  * Ported line for line from `work-flowers/fivetran-connectors`
- * (`zapier-workflow-runs/step_costs.py`, estimator version 2), so the Notion and
+ * (`zapier-workflow-runs/step_costs.py`, estimator version 3), so the Notion and
  * BigQuery numbers agree. A change to one belongs in the other too, and both
  * test suites share their cases.
  */
@@ -24,21 +24,23 @@ export type StepCost = {
 };
 
 /** Bump when the estimate changes, so cached version costs are recomputed. */
-export const ESTIMATOR_VERSION = 2;
+export const ESTIMATOR_VERSION = 3;
 
 const FREE_APPS = new Set(["TableCLIAPI"]);
 const MAX_HELPER_DEPTH = 4;
 
 const STRING_CONST = /\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*["'`]([^"'`]+)["'`]/g;
-const FUNC_DECL = /\b(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/g;
+// `function name<T>(` too: a generic type parameter list sits between the name and `(`.
+const FUNC_DECL = /\b(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*(?:<[^()]*?>\s*)?\(/g;
 const ARROW_DECL =
-	/\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?\([^)]*\)\s*(?::\s*[^=]+)?=>\s*\{/g;
+	/\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:<[^()]*?>\s*)?\([^)]*\)\s*(?::\s*[^=]+)?=>\s*\{/g;
 const STEP = /\bctx\.step\(/g;
 const STR_LIT_FULL = /^(["'`])((?:(?!\1).)*)\1$/s;
 const STR_LIT_ALL = /(["'`])((?:(?!\1).)*)\1/g;
 const RUN_ACTION = /\bsdk\.runAction\(/g;
 const FETCH = /\bsdk\.fetch\(/g;
 const APP_KEY = /\bappKey\s*:\s*(?:["'`]([^"'`]+)["'`]|([A-Za-z_$][\w$]*))/;
+const NAME_PROP = /^\{\s*name\s*:\s*((["'`])(?:(?!\2).)*\2)/;
 const CALL = /\b([A-Za-z_$][\w$]*)\s*\(/g;
 
 /**
@@ -170,10 +172,17 @@ const interpolations = (s: string) => s.replace(/\$\{[^}]*\}/g, "*");
  * The step id as a pattern: literal ids as-is, computed parts as `*`.
  *
  * `"fetch"` -> fetch; `${p}-fetch` -> *-fetch; stepId(p, "fetch") -> *fetch*
- * (a helper may add a prefix or a per-item suffix, so both sides are open).
+ * (a helper may add a prefix or a per-item suffix, so both sides are open);
+ * `{ name: "fetch", run }` -> fetch.
  */
 function stepName(args: string): string | null {
-	const first = firstArg(args).trim();
+	let first = firstArg(args).trim();
+	if (first.startsWith("{")) {
+		// Options form: ctx.step({ name: "id", run: async () => ... }).
+		const named = NAME_PROP.exec(first);
+		if (!named) return null;
+		first = named[1];
+	}
 	const lit = STR_LIT_FULL.exec(first);
 	if (lit) return interpolations(lit[2]) || null;
 	const lits = [...first.matchAll(STR_LIT_ALL)];
@@ -254,7 +263,13 @@ export function estimateStepCosts(sourceFiles: Record<string, unknown>): StepCos
 				const args = splitArgs(callArgs(src, call.index + call[0].length - 1));
 				if (idx < args.length) {
 					const name = stepName(args[idx]);
-					if (name !== null) record(name, body);
+					if (name !== null) {
+						// The work is often the callback passed in at the call site
+						// (indexedStep(ctx, `x-${i}`, async () => ...)), so cost the
+						// call's other arguments with the helper's step.
+						const rest = args.filter((_, i) => i !== idx).join("\n");
+						record(name, `${body}\n${rest}`);
+					}
 				}
 			}
 		}

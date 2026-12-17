@@ -174,7 +174,11 @@ Fivetran. Zapier bills a Next Gen Zap one task per app action and per
    step counts its paid calls once (its earlier failed attempts were free) and
    a step that ended failed or exhausted counts 0. A bulk or batch call is one
    task, which is what step 1 counts. A step the source doesn't account for is
-   counted under `Unmatched Steps`.
+   counted under `Unmatched Steps` and, unless it failed, priced at 1 task
+   (most steps make one paid call; pricing them at 0 let the estimate drift
+   ~150 tasks under Zapier's count by 2026-12-17). Keep that count near zero by
+   teaching `stepCosts.ts` the pattern, since a free step it can't read is
+   overcounted.
 3. Runs are added up per Zap per calendar day, in `USAGE_TIME_ZONE`, into one
    row per day per Zap. The key is `<day>/<workflow id>`.
 

@@ -100,9 +100,11 @@ export function isSkipped(output: unknown): boolean {
  * Bumped whenever `estimateRun`'s rule changes, so `usageSync` rebuilds the
  * history it already wrote instead of mixing two rules in one dashboard.
  * Separate from `ESTIMATOR_VERSION`, which tracks the step-cost port shared
- * with the Fivetran connector. 2: failed calls cost 0 (2026-12-10).
+ * with the Fivetran connector. 2: failed calls cost 0 (2026-12-10). 3: an
+ * unmatched completed step costs 1, and estimator 3 reads more step patterns
+ * (2026-12-17).
  */
-export const RUN_PRICING_VERSION = 2;
+export const RUN_PRICING_VERSION = 3;
 
 /** Operation statuses whose calls Zapier did not bill: the step never succeeded. */
 const UNBILLED_STATUSES = new Set(["failed", "exhausted"]);
@@ -114,8 +116,9 @@ const UNBILLED_STATUSES = new Set(["failed", "exhausted"]);
  * succeeded failed, so they were free. A bulk or batch call is one task, which
  * is what the step costs already count. Waits and other operation types are
  * free. A step whose name the version's source doesn't account for is counted
- * in `unmatched` and adds nothing, so a gap in the estimate shows rather than
- * hides.
+ * in `unmatched` and, unless it failed, priced at 1 task: most steps make one
+ * paid call, and pricing them at 0 let the estimate drift ~150 tasks below
+ * Zapier's count by 2026-12-17. The count keeps the gap visible and fixable.
  *
  * Not visible in the journal: a multi-call step whose attempt failed after an
  * earlier call in it succeeded still paid for that call, so failures in such
@@ -132,7 +135,7 @@ export function estimateRun(
 		if (op.type !== "step" || !op.name) continue;
 		const paid = paidCallsFor(costs, op.name);
 		if (paid === undefined) unmatched++;
-		else if (!UNBILLED_STATUSES.has(op.status ?? "")) tasks += paid;
+		if (!UNBILLED_STATUSES.has(op.status ?? "")) tasks += paid ?? 1;
 	}
 	return { tasks, unmatched };
 }
