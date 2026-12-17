@@ -67,7 +67,7 @@ test("days are Singapore calendar days", () => {
 	assert.equal(dayIn("2026-12-08T16:00:00Z", "UTC"), "2026-12-08");
 });
 
-test("estimateRun counts each succeeded step once, ignores waits and flags unknown steps", () => {
+test("estimateRun counts each succeeded step once, ignores waits and prices unknown steps at 1", () => {
 	const detail: DurableRun = {
 		execution: {
 			operations: [
@@ -75,11 +75,12 @@ test("estimateRun counts each succeeded step once, ignores waits and flags unkno
 				// Succeeded on its second attempt: the failed first attempt was free.
 				{ name: "update-page", type: "step", status: "completed", retry_count: 1 },
 				{ name: "pause", type: "wait" },
+				// Not in the source: priced at 1 task and counted as unmatched.
 				{ name: "mystery", type: "step" },
 			],
 		},
 	};
-	assert.deepEqual(estimateRun(detail, COSTS), { tasks: 2, unmatched: 1 });
+	assert.deepEqual(estimateRun(detail, COSTS), { tasks: 3, unmatched: 1 });
 	assert.deepEqual(estimateRun(undefined, COSTS), { tasks: 0, unmatched: 0 });
 });
 

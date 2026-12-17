@@ -52,7 +52,7 @@ The estimator in `src/stepCosts.ts` is a port of the Fivetran connector's
 `step_costs.py` (`ESTIMATOR_VERSION`); change both together. The same goes for
 `estimateRun`'s run rule, which mirrors that connector's `run_task_estimate`
 view (failed and exhausted steps cost 0, a completed step costs its paid calls
-once, from 2026-12-10). Bump `RUN_PRICING_VERSION` when it changes: the next
+once, from 2026-12-10; an unmatched completed step costs 1, from 2026-12-17). Bump `RUN_PRICING_VERSION` when it changes: the next
 cycle then drops every mark and rewrites the history in place.
 
 **`@zapier/zapier-sdk` must stay on `^0.91.0`.** The Code Workflows methods do

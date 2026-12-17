@@ -287,7 +287,7 @@ function Dashboard({ data, actions }: { data: AppData; actions: Actions }) {
 						tone={bill.budgetPerDayLeft < bill.rate7Active ? "bad" : "good"}
 					/>
 				) : (
-					<Tile label="Runs" value={fmt(summary.runs)} sub={summary.unmatched ? `${fmt(summary.unmatched)} steps not costed` : "every step costed"} />
+					<Tile label="Runs" value={fmt(summary.runs)} sub={summary.unmatched ? `${fmt(summary.unmatched)} uncosted steps, priced at 1 each` : "every step costed"} />
 				)}
 			</div>
 
@@ -409,10 +409,10 @@ function Dashboard({ data, actions }: { data: AppData; actions: Actions }) {
 				<p>
 					Zapier bills a Next Gen Zap one task for each app action and each <code>sdk.fetch</code> it makes. Zapier Tables,
 					waits and plain code are free. The worker reads every run's step journal and each published version's source, counts
-					the paid calls inside each step, and adds them up for the steps that ran, once per attempt.
+					the paid calls inside each step, and adds them up once for each step that completed. A failed step is free.
 				</p>
 				<p>
-					It is an estimate. A step whose name the source doesn't account for is counted as "not costed" and adds nothing.
+					It is an estimate. A step whose name the source doesn't account for is counted as "uncosted" and priced at one task, the usual cost of a step.
 					AI by Zapier steps on a higher tier cost more than one task. Runs still in flight when the sync passes are counted as
 					they stood. Compare against Zapier's own figure with a Reading in the usage log.
 				</p>

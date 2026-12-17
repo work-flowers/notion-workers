@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { estimateStepCosts, paidCallsFor, type StepCost } from "./stepCosts.js";
 
-// The first five cases are `test_step_costs.py` from fivetran-connectors, kept
+// The first five cases, and the two after them, are `test_step_costs.py` from fivetran-connectors, kept
 // identical so both estimators are held to the same answers.
 
 const byName = (rows: StepCost[]) =>
@@ -99,6 +99,50 @@ export default defineDurable("x", async (ctx) => {
 		"find-meeting-note-row": [0, 1],
 		"fetch-*": [1, 0],
 	});
+});
+
+test("generic helper costs the call site's callback", () => {
+	// Steps with a loop index go through a pass-through helper (the publish-time
+	// analyzer refuses template-literal ids in the workflow body); the paid call
+	// is in the callback passed at each call site.
+	const src = `
+function indexedStep<T>(ctx: DurableContext, id: string, run: () => Promise<T>): Promise<T> {
+  return ctx.step(id, run);
+}
+async function fetchDetail(id: string) {
+  return sdk.runAction({ appKey: "XeroCLIAPI", actionType: "search", actionKey: "x" });
+}
+export default defineDurable("x", async (ctx) => {
+  for (const [i, id] of ids.entries()) {
+    await indexedStep(ctx, \`fetch-detail-\${i}\`, async () => fetchDetail(id));
+    await indexedStep(ctx, \`find-state-\${i}\`, async () => sdk.listTableRecords({ table: "t" }));
+  }
+});
+`;
+	const got = Object.fromEntries(
+		estimateStepCosts({ "w.ts": src }).map((r) => [r.stepName, r.estPaidCalls]),
+	);
+	assert.deepEqual(got, { "fetch-detail-*": 1, "find-state-*": 0 });
+});
+
+test("options form step", () => {
+	const src = `
+export default defineDurable("x", async (ctx) => {
+  await ctx.step({
+    name: "create-esignatures-draft",
+    retries: { maxAttempts: 1 },
+    run: async () => {
+      if (!ok) throw new Error("no");
+      return sdk.fetch("https://esignatures.com/api/contracts");
+    },
+  });
+  await ctx.step({ name: \`\${prefix}fetch-entry-content\`, run: async () => sdk.fetch("u") });
+});
+`;
+	const got = Object.fromEntries(
+		estimateStepCosts({ "w.ts": src }).map((r) => [r.stepName, r.estPaidCalls]),
+	);
+	assert.deepEqual(got, { "create-esignatures-draft": 1, "*fetch-entry-content": 1 });
 });
 
 test("matching prefers the exact name, then the most specific pattern", () => {
