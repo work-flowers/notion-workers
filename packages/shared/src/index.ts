@@ -28,3 +28,4 @@ export {
 	updatePage,
 } from "./notionRaw";
 export type { QueryDataSourceResponse } from "./notionRaw";
+export { websiteHost, websiteLookupTerms, websiteMatchesDomain, websiteMatchRank } from "./domains";

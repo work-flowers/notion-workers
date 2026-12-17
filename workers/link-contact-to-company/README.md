@@ -19,9 +19,14 @@ only an email is still accepted and resolved by looking the email up.
 
 1. Resolve the contact page (by page id, else by email lookup in Contacts).
 2. Read the contact's emails from the page and pick the first business domain,
-   skipping personal providers (Gmail, Outlook, Yahoo, Hotmail, iCloud, Apple
-   private relay).
-3. Find a Company whose Website contains that domain, or create one.
+   skipping personal providers (Gmail, Outlook, Live, Yahoo, Hotmail, iCloud,
+   me.com/mac.com, AOL, Proton, Apple private relay; listed in `src/personal.ts`
+   and matched by domain, never by substring).
+3. Find a Company whose Website's host is that domain, or a subdomain or parent
+   of it (`eu.acme.com` site or `mail.acme.com` sender both match `acme.com`),
+   or create one. Scheme, `www.` and path are ignored. Matching is by whole
+   labels: before 2026-12-17 it was "Website contains domain", which linked
+   `cal.com` senders to `thomsonmedical.com` and `me.com` to `income.com.sg`.
 4. Add the company to the contact's `Related Company`, if it isn't already
    linked.
 

@@ -1,5 +1,11 @@
 import crypto from "crypto";
 import { Worker, WebhookVerificationError } from "@notionhq/workers";
+import {
+	websiteLookupTerms,
+	websiteMatchesDomain,
+	websiteMatchRank,
+} from "@work-flowers/notion-worker-shared";
+import { isPersonalDomain } from "./personal.js";
 
 const worker = new Worker();
 export default worker;
@@ -22,7 +28,8 @@ export default worker;
  *   2. Determine the email(s): read straight off the resolved page when we had
  *      a page id (source of truth), else use the payload's email(s).
  *   3. Pick the first *business* email domain (skip personal providers).
- *   4. Find a Company whose Website matches that domain; create one if none.
+ *   4. Find a Company whose Website host is that domain (or a subdomain or
+ *      parent of it); create one if none.
  *   5. Link the contact to the company (append to "Related Company" if not
  *      already linked).
  *
@@ -42,20 +49,6 @@ const NOTION_API = "https://api.notion.com/v1";
 // Use the data-sources API (preferred targeting primitive since 2026-03-11).
 const NOTION_VERSION = "2026-12-01";
 
-/**
- * Personal email providers to ignore — a personal address tells us nothing
- * about which company a contact belongs to. Matched as substrings against the
- * domain, exactly like the old zap's "icontains" filters ("hotmail" therefore
- * covers hotmail.com, hotmail.co.uk, etc.).
- */
-const PERSONAL_DOMAIN_TOKENS = [
-	"gmail.com",
-	"outlook.com",
-	"yahoo.com",
-	"hotmail",
-	"icloud.com",
-	"privaterelay.appleid.com",
-];
 
 // --- Notion REST helpers ---------------------------------------------------
 
@@ -158,9 +151,6 @@ function emailDomain(email: string): string {
 		.replace(/[>.,;)\]]+$/, "");
 }
 
-function isPersonalDomain(domain: string): boolean {
-	return PERSONAL_DOMAIN_TOKENS.some((token) => domain.includes(token));
-}
 
 /**
  * Pull every email address out of the webhook payload, in priority order:
@@ -315,15 +305,30 @@ async function findContactPages(
 	return res.results ?? [];
 }
 
-/** First Company whose Website contains the domain, or null. */
+/**
+ * The Company whose Website is the domain, or a subdomain/parent of it, or
+ * null. `contains` is only a pre-filter: on its own it matched `cal.com` to
+ * `thomsonmedical.com`, so every candidate is checked by hostname
+ * (`websiteMatchesDomain`) and the closest fit wins (same host first).
+ */
 async function findCompanyByDomain(domain: string): Promise<any | null> {
+	const terms = websiteLookupTerms(domain);
+	const or = terms.map((term) => ({ property: "Website", url: { contains: term } }));
 	const res = await queryDataSource(
 		COMPANIES_DS,
-		{ property: "Website", url: { contains: domain } },
-		5,
-		["title"], // only the page id is used
+		or.length === 1 ? or[0] : { or },
+		100,
+		["Website"],
 	);
-	return res.results?.[0] ?? null;
+	const hits = (res.results ?? []).filter((p: any) =>
+		websiteMatchesDomain(p.properties?.Website?.url, domain),
+	);
+	hits.sort(
+		(a: any, b: any) =>
+			websiteMatchRank(a.properties?.Website?.url, domain) -
+			websiteMatchRank(b.properties?.Website?.url, domain),
+	);
+	return hits[0] ?? null;
 }
 
 /** Create a Company carrying just the Website (parity with the old zap). */
