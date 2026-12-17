@@ -127,6 +127,44 @@ export function isBlocked(email: string, blocklist: Blocklist): boolean {
 	return blocklist.exact.has(e) || blocklist.substrings.some((s) => e.includes(s));
 }
 
+/**
+ * Local parts that are a role, team or machine, never one person. The tool
+ * refuses to create a contact for these even when the agent lists them in
+ * `people` (2026-12-17: hello@cal.com became a contact named "Cal.com").
+ */
+export const ROLE_LOCAL_PARTS = [
+	"info", "hello", "hi", "contact", "contactus", "support", "help", "helpdesk", "billing", "accounts",
+	"accounting", "accountspayable", "ap", "ar", "finance", "invoice", "invoices", "payments", "sales",
+	"marketing", "hr", "careers", "jobs", "recruiting", "team", "admin", "office", "enquiries", "inquiries",
+	"noreply", "no-reply", "donotreply", "do-not-reply", "notifications", "notification", "alerts",
+	"mailer", "mailer-daemon", "postmaster", "newsletter", "news", "updates", "bounce", "bounces",
+	"feedback", "hey", "partners", "press", "media", "legal", "privacy", "security", "service",
+	"customerservice", "orders", "receipts", "calendar", "events",
+];
+
+export function isRoleAddress(email: string): boolean {
+	const at = email.lastIndexOf("@");
+	const local = (at < 0 ? email : email.slice(0, at)).trim().toLowerCase().split("+")[0];
+	return ROLE_LOCAL_PARTS.includes(local);
+}
+
+/**
+ * True when a Website URL's host is the domain or a subdomain of it. A plain
+ * "contains" match is not enough: thomsonmedical.com contains "cal.com", which
+ * linked two cal.com addresses to Thomson Medical on 2026-12-17.
+ */
+export function websiteMatchesDomain(website: string | null | undefined, domain: string): boolean {
+	const d = domain.trim().toLowerCase();
+	if (!website || !d) return false;
+	const host = String(website)
+		.trim()
+		.toLowerCase()
+		.replace(/^[a-z][a-z0-9+.-]*:\/\//, "")
+		.split(/[/?#:]/)[0]
+		.replace(/^www\./, "");
+	return host === d || host.endsWith("." + d);
+}
+
 export function isInternal(email: string): boolean {
 	return email.toLowerCase().endsWith(INTERNAL_DOMAIN);
 }

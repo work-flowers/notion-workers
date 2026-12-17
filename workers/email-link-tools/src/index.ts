@@ -8,6 +8,7 @@ import {
 	isBlocked,
 	isClosedDeal,
 	isInternal,
+	isRoleAddress,
 	mergeIds,
 	normalizeId,
 	parseAddresses,
@@ -45,7 +46,7 @@ const linkedContact = j.object({
 
 const skipped = j.object({
 	email: j.string(),
-	reason: j.enum("blocklisted", "not_a_person", "cap_reached", "create_failed"),
+	reason: j.enum("blocklisted", "not_a_person", "role_address", "cap_reached", "create_failed"),
 });
 
 worker.tool("linkEmail", {
@@ -95,7 +96,7 @@ worker.tool("linkEmail", {
 	execute: async (input) => {
 		const warnings: string[] = [];
 		const contacts: Array<{ email: string; pageId: string; created: boolean; name: string | null }> = [];
-		const skippedOut: Array<{ email: string; reason: "blocklisted" | "not_a_person" | "cap_reached" | "create_failed" }> = [];
+		const skippedOut: Array<{ email: string; reason: "blocklisted" | "not_a_person" | "role_address" | "cap_reached" | "create_failed" }> = [];
 		const fail = (message: string) => ({
 			success: false,
 			message,
@@ -181,6 +182,10 @@ worker.tool("linkEmail", {
 				}
 				if (!people.has(a.email)) {
 					skippedOut.push({ email: a.email, reason: "not_a_person" });
+					continue;
+				}
+				if (isRoleAddress(a.email)) {
+					skippedOut.push({ email: a.email, reason: "role_address" });
 					continue;
 				}
 				if (created >= NEW_CONTACT_CAP) {

@@ -7,7 +7,7 @@ import {
 	queryDataSource,
 	retrievePage,
 } from "@work-flowers/notion-worker-shared";
-import { type Blocklist, normalizeId } from "./link.js";
+import { type Blocklist, normalizeId, websiteMatchesDomain } from "./link.js";
 
 export const EMAILS_DS = "1e491b07-11ac-80ce-8b86-000b29ba4f68";
 export const CONTACTS_DS = "21991b07-11ac-81a6-a894-000be4a09a67";
@@ -140,10 +140,12 @@ export async function createFromTemplate(dataSourceId: string, properties: Recor
 export async function findCompanyByDomain(domain: string): Promise<string | null> {
 	const res = await queryDataSource(
 		COMPANIES_DS,
-		{ filter: { property: "Website", url: { contains: domain } }, page_size: 5 },
-		["title"],
+		{ filter: { property: "Website", url: { contains: domain } }, page_size: 25 },
+		["title", "Website"],
 	);
-	return normalizeId(res.results?.[0]?.id);
+	// "contains" is only a pre-filter; the host must match exactly (see websiteMatchesDomain).
+	const hit = (res.results ?? []).find((p: any) => websiteMatchesDomain(p.properties?.Website?.url, domain));
+	return normalizeId(hit?.id);
 }
 
 export { retrievePage };
