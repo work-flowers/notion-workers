@@ -19,6 +19,7 @@ import {
 	createFromTemplate,
 	EMAILS_DS,
 	findCompanyByDomain,
+	loadAliases,
 	loadBlocklist,
 	loadWorkspaceUsers,
 	relationIds,
@@ -136,6 +137,17 @@ worker.tool("linkEmail", {
 			if (internal.length > 0) {
 				try {
 					const users = await loadWorkspaceUsers();
+					try {
+						for (const [alias, id] of await loadAliases()) if (!users.has(alias)) users.set(alias, id);
+					} catch (err) {
+						warnings.push(`Could not read Internal Email Aliases, so only login emails were matched: ${errorMessage(err)}`);
+					}
+					const unmatched = internal.filter((a) => !users.has(a.email)).map((a) => a.email);
+					if (unmatched.length > 0) {
+						warnings.push(
+							`No workspace member or alias for ${[...new Set(unmatched)].join(", ")}; add it to Internal Email Aliases if it's a person.`,
+						);
+					}
 					internalUserIds = [
 						...new Set(internal.map((a) => users.get(a.email)).filter((id): id is string => Boolean(id))),
 					];

@@ -14,6 +14,8 @@ export const CONTACTS_DS = "21991b07-11ac-81a6-a894-000be4a09a67";
 export const COMPANIES_DS = "21991b07-11ac-80b0-b787-000b3d3995f6";
 /** Email Blocklist: Pattern (title) + Match Type (Exact | Substring). */
 export const BLOCKLIST_DS = "43891b07-11ac-815a-8b2c-000b09af0516";
+/** Internal Email Aliases: alias address (title) -> Person. */
+export const ALIASES_DS = "43991b07-11ac-8175-a20e-000ba210546c";
 
 // Resolves @now / @today in a template; tokens default to UTC.
 const TEMPLATE_TIMEZONE = "Asia/Singapore";
@@ -48,6 +50,34 @@ export async function loadBlocklist(): Promise<Blocklist> {
 		cursor = res.has_more ? res.next_cursor : null;
 	} while (cursor);
 	return { exact, substrings };
+}
+
+/**
+ * Lowercase alias address -> user id, from the Internal Email Aliases database.
+ * A member's Notion login is only one of their addresses (dchiuten@ vs dennis@),
+ * so mail to an alias matches no user without this.
+ */
+export async function loadAliases(): Promise<Map<string, string>> {
+	const map = new Map<string, string>();
+	let cursor: string | null = null;
+	do {
+		const res = await queryDataSource(
+			ALIASES_DS,
+			{ page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) },
+			["Alias", "Person"],
+		);
+		for (const page of res.results ?? []) {
+			const alias = (page.properties?.Alias?.title ?? [])
+				.map((t: any) => t?.plain_text ?? "")
+				.join("")
+				.trim()
+				.toLowerCase();
+			const person = (page.properties?.Person?.people ?? [])[0]?.id;
+			if (alias && person) map.set(alias, person);
+		}
+		cursor = res.has_more ? res.next_cursor : null;
+	} while (cursor);
+	return map;
 }
 
 /**

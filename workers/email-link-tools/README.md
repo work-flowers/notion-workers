@@ -58,9 +58,12 @@ The result has `success`, `message`, `contacts[]` (`email`, `pageId`, `created`,
 | Companies | `21991b07-11ac-80b0-b787-000b3d3995f6` | edit (create) |
 | Deals | `21a91b07-11ac-808d-9657-000b1390d20b` | read |
 | Email Blocklist | `43891b07-11ac-815a-8b2c-000b09af0516` | read |
+| Internal Email Aliases | `43991b07-11ac-8175-a20e-000ba210546c` | read |
 | Workspace members | `users.list` | via `USERS_API_TOKEN`, not the agent |
 
 **Email Blocklist** is a Notion database (Pattern + Match Type `Exact` / `Substring`), seeded on 2026-12-16 from the Zapier Table the Zap uses (`01KQY6RB1TJ9X7BAYBRRRKB35S`). Edit it in Notion; the tool reads it on every call.
+
+**Internal Email Aliases** (Alias title + Person) maps extra work.flowers addresses to the member who receives them, since `users.list` only knows each member's login email (mail to `dchiuten@` matched nobody until 2026-12-17). An internal address that matches neither comes back as a warning. The calling agent needs read access to it, like the Blocklist.
 
 ## Side effects of a call
 

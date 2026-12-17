@@ -9,7 +9,7 @@ what it does; the agent's instructions draft is `agent-instructions.md`.
   `NOTION_API_TOKEN`; the shared `createPage`/`updatePage`/`queryDataSource` read it. Don't set
   that one on the worker. Agent tokens can't call `users.list` (403 "Workflow tokens cannot list
   users"), so `loadWorkspaceUsers` uses `USERS_API_TOKEN` (notion-worker-automations, user-info
-  capability), set with `ntn workers env set`.
+  capability), set with `ntn workers env set`. Aliases (non-login work.flowers addresses) come from the Internal Email Aliases database, read with the agent token.
 - **Ported from** zapier-sdk `email-db-updates` (`workflow.ts`). Kept from it: open-deal rule
   (`CLOSED_DEAL_STATUSES`), `isUsableName`, address-titled nameless contacts, Comment Access
   overwrite, cap of 10. Dropped: Mail-block parsing (the agent passes headers), AI classification
