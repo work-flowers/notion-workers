@@ -80,3 +80,9 @@ npm test --workspace=notion-worker-email-link-tools
 ```
 
 `ntn workers exec linkEmail` without an agent has no Notion token. To run it locally, use the `notion-worker-automations` token (`.env.tpl`) with `--local`; that integration must be able to see every database above.
+
+
+## Guards added 2026-12-17
+
+- **Role addresses** (`ROLE_LOCAL_PARTS` in `src/link.ts`: info@, hello@, support@, noreply@ and so on) are never created as contacts, even when the agent lists them in `people`; they come back as `skipped` with `role_address`. An agent passed hello@cal.com and created a contact named "Cal.com".
+- **Company by domain** treats the Website `contains` filter as a pre-filter only and requires the host to equal the domain or be a subdomain of it (`websiteMatchesDomain`). `thomsonmedical.com` contains `cal.com`, so two cal.com contacts were linked to Thomson Medical.

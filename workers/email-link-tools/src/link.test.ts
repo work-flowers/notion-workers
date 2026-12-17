@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+	isRoleAddress,
+	websiteMatchesDomain,
 	businessDomain,
 	contactName,
 	isBlocked,
@@ -76,4 +78,20 @@ test("contactName prefers the agent's name, then the header's, never a mailbox e
 test("splitName", () => {
 	assert.deepEqual(splitName("Jane van Doe"), { first: "Jane", last: "van Doe" });
 	assert.deepEqual(splitName("Doe, Jane"), { first: "Jane", last: "Doe" });
+});
+
+test("isRoleAddress", () => {
+	assert.equal(isRoleAddress("hello@cal.com"), true);
+	assert.equal(isRoleAddress("No-Reply@x.io"), true);
+	assert.equal(isRoleAddress("support+tickets@x.io"), true);
+	assert.equal(isRoleAddress("bailey@cal.com"), false);
+	assert.equal(isRoleAddress("othello@x.io"), false);
+});
+
+test("websiteMatchesDomain", () => {
+	assert.equal(websiteMatchesDomain("https://www.thomsonmedical.com", "cal.com"), false);
+	assert.equal(websiteMatchesDomain("https://cal.com/", "cal.com"), true);
+	assert.equal(websiteMatchesDomain("app.cal.com", "cal.com"), true);
+	assert.equal(websiteMatchesDomain("http://www.Cal.com:443/x", "cal.com"), true);
+	assert.equal(websiteMatchesDomain(null, "cal.com"), false);
 });
