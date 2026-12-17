@@ -1,22 +1,7 @@
+import { isPersonalDomain } from "@work-flowers/notion-worker-shared";
 // Pure helpers for linkEmail: no I/O, so every rule here is unit-tested.
 
 export const INTERNAL_DOMAIN = "@work.flowers";
-
-/**
- * Personal email providers, matched as substrings of the domain. A copy of
- * PERSONAL_DOMAIN_TOKENS in the link-contact-to-company worker, which links a
- * contact to a Company by email domain and skips these. Change both together:
- * this tool links a new contact's Company itself, and that worker then fires
- * on the new contact and must reach the same answer.
- */
-export const PERSONAL_DOMAIN_TOKENS = [
-	"gmail.com",
-	"outlook.com",
-	"yahoo.com",
-	"hotmail",
-	"icloud.com",
-	"privaterelay.appleid.com",
-];
 
 /**
  * A deal is only copied onto an email while it's open. The closed statuses are
@@ -148,23 +133,6 @@ export function isRoleAddress(email: string): boolean {
 	return ROLE_LOCAL_PARTS.includes(local);
 }
 
-/**
- * True when a Website URL's host is the domain or a subdomain of it. A plain
- * "contains" match is not enough: thomsonmedical.com contains "cal.com", which
- * linked two cal.com addresses to Thomson Medical on 2026-12-17.
- */
-export function websiteMatchesDomain(website: string | null | undefined, domain: string): boolean {
-	const d = domain.trim().toLowerCase();
-	if (!website || !d) return false;
-	const host = String(website)
-		.trim()
-		.toLowerCase()
-		.replace(/^[a-z][a-z0-9+.-]*:\/\//, "")
-		.split(/[/?#:]/)[0]
-		.replace(/^www\./, "");
-	return host === d || host.endsWith("." + d);
-}
-
 export function isInternal(email: string): boolean {
 	return email.toLowerCase().endsWith(INTERNAL_DOMAIN);
 }
@@ -174,7 +142,7 @@ export function businessDomain(email: string): string {
 	const at = email.lastIndexOf("@");
 	const domain = at < 0 ? "" : email.slice(at + 1).trim().toLowerCase();
 	if (!domain) return "";
-	return PERSONAL_DOMAIN_TOKENS.some((t) => domain.includes(t)) ? "" : domain;
+	return isPersonalDomain(domain) ? "" : domain;
 }
 
 export function isClosedDeal(status: string | null | undefined): boolean {

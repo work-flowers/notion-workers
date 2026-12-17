@@ -15,5 +15,5 @@ what it does; the agent's instructions draft is `agent-instructions.md`.
   overwrite, cap of 10. Dropped: Mail-block parsing (the agent passes headers), AI classification
   (the agent passes `people`), every Zapier Table (Contacts are queried directly, the blocklist is a
   Notion database, internal users come from `users.list`).
-- **`PERSONAL_DOMAIN_TOKENS`** in `src/link.ts` copies `link-contact-to-company`. Change both.
+- **Personal domains and company-by-domain matching** come from the shared package (`isPersonalDomain`, `websiteMatchesDomain`/`websiteLookupTerms`/`websiteMatchRank`), the same code `link-contact-to-company` uses, so both reach the same Company.
 - Pure rules live in `src/link.ts` with tests in `src/link.test.ts`; Notion I/O in `src/notion.ts`.
