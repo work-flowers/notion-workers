@@ -11,12 +11,11 @@ that owns the email's domain:
 
 1. Reads the contact's email(s) from the webhook payload.
 2. Picks the first **business** domain (personal providers are skipped:
-   `gmail.com`, `outlook.com`, `yahoo.com`, `hotmail*`, `icloud.com`,
-   `privaterelay.appleid.com`).
+   see `src/personal.ts`).
 3. Resolves the contact in the **Contacts** data source
    (`21991b07-11ac-81a6-a894-000be4a09a67`) by that email.
 4. Finds a **Company** (`21991b07-11ac-80b0-b787-000b3d3995f6`) whose `Website`
-   contains the domain — or creates one (`Website` = the domain) if none exists.
+   host is the domain or a subdomain/parent of it (see README) — or creates one (`Website` = the domain) if none exists.
 5. Appends the company to the contact's `Related Company` relation (idempotent —
    it never clobbers an existing link; if already linked it no-ops).
 

@@ -5,7 +5,8 @@
 	"type": "module",
 	"scripts": {
 		"build": "tsc",
-		"check": "tsc --noEmit"
+		"check": "tsc --noEmit",
+		"test": "node --import tsx --test src/*.test.ts"
 	},
 	"engines": {
 		"node": ">=22.0.0",
@@ -17,6 +18,7 @@
 		"typescript": "^5.8.0"
 	},
 	"dependencies": {
-		"@notionhq/workers": "0.9.14"
+		"@notionhq/workers": "0.9.14",
+		"@work-flowers/notion-worker-shared": "*"
 	}
 }
