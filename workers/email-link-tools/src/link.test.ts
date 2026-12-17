@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	isRoleAddress,
-	websiteMatchesDomain,
 	businessDomain,
 	contactName,
 	isBlocked,
@@ -88,10 +87,8 @@ test("isRoleAddress", () => {
 	assert.equal(isRoleAddress("othello@x.io"), false);
 });
 
-test("websiteMatchesDomain", () => {
-	assert.equal(websiteMatchesDomain("https://www.thomsonmedical.com", "cal.com"), false);
-	assert.equal(websiteMatchesDomain("https://cal.com/", "cal.com"), true);
-	assert.equal(websiteMatchesDomain("app.cal.com", "cal.com"), true);
-	assert.equal(websiteMatchesDomain("http://www.Cal.com:443/x", "cal.com"), true);
-	assert.equal(websiteMatchesDomain(null, "cal.com"), false);
+test("businessDomain uses label-aware personal domains", () => {
+	assert.equal(businessDomain("a@acme.com"), "acme.com");
+	assert.equal(businessDomain("a@me.com"), "");
+	assert.equal(businessDomain("a@hotmail.co.uk"), "");
 });

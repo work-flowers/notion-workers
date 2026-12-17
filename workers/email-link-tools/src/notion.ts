@@ -6,8 +6,11 @@ import {
 	createPage,
 	queryDataSource,
 	retrievePage,
+	websiteLookupTerms,
+	websiteMatchesDomain,
+	websiteMatchRank,
 } from "@work-flowers/notion-worker-shared";
-import { type Blocklist, normalizeId, websiteMatchesDomain } from "./link.js";
+import { type Blocklist, normalizeId } from "./link.js";
 
 export const EMAILS_DS = "1e491b07-11ac-80ce-8b86-000b29ba4f68";
 export const CONTACTS_DS = "21991b07-11ac-81a6-a894-000be4a09a67";
@@ -138,14 +141,21 @@ export async function createFromTemplate(dataSourceId: string, properties: Recor
 /** First Company whose Website contains the domain (the same query
  *  link-contact-to-company runs), or null. */
 export async function findCompanyByDomain(domain: string): Promise<string | null> {
+	// "contains" over the domain and its parents is only a pre-filter; the host must
+	// then match as the same domain or a subdomain either way (shared helpers).
+	const terms = websiteLookupTerms(domain);
+	const or = terms.map((term) => ({ property: "Website", url: { contains: term } }));
 	const res = await queryDataSource(
 		COMPANIES_DS,
-		{ filter: { property: "Website", url: { contains: domain } }, page_size: 25 },
+		{ filter: or.length === 1 ? or[0] : { or }, page_size: 100 },
 		["title", "Website"],
 	);
-	// "contains" is only a pre-filter; the host must match exactly (see websiteMatchesDomain).
-	const hit = (res.results ?? []).find((p: any) => websiteMatchesDomain(p.properties?.Website?.url, domain));
-	return normalizeId(hit?.id);
+	const hits = (res.results ?? []).filter((p: any) => websiteMatchesDomain(p.properties?.Website?.url, domain));
+	hits.sort(
+		(a: any, b: any) =>
+			websiteMatchRank(a.properties?.Website?.url, domain) - websiteMatchRank(b.properties?.Website?.url, domain),
+	);
+	return normalizeId(hits[0]?.id);
 }
 
 export { retrievePage };
