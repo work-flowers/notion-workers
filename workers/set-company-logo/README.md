@@ -8,6 +8,32 @@ When a Notion database automation fires its **Send webhook** action, this Worker
 2. Retrieves the page's **Website** property and cleans it to a bare domain
    (strips `https://`/`http://`, `www.`, and any path/query/port).
 3. Sets the page icon to `https://img.logo.dev/{domain}?token={LOGO_DEV_TOKEN}`.
+4. Sets the page **cover** to the brand's first social banner from the
+   logo.dev Brand API (`GET /v2/brands?domain=…`), skipping any "banner" that
+   is really the logo or brandmark. The banner is imported into Notion as a
+   file upload (`<domain>-banner.png`), because logo.dev's asset URLs are
+   temporary and an external cover would break.
+
+### Cover rules
+
+- Only replaced when the page has **no cover**, or a cover this Worker set
+  (`<domain>-banner.png`, or the old `<domain>-cover.svg` colour covers). A
+  cover someone picked by hand is kept.
+- No brand, no banner, or a brand logo.dev is still crawling for the first
+  time: the cover is left as it is and the run log says why. Press
+  **Update page icon** again a few minutes later for a fresh crawl.
+- A cover failure never blocks the icon: icon and cover go in one PATCH, and
+  the cover is dropped from it if the lookup or import fails.
+- Each Brand API lookup costs logo.dev credits (5 per lookup on 2026-12-18).
+  No Zapier tasks: the Worker calls logo.dev and Notion directly.
+
+### History
+
+Until 2026-12-05 the deployed Worker also set a generated colour SVG cover
+(`<domain>-cover.svg`) from code that was never committed; the redeploy for
+the Notion API 2026-12-01 bump shipped the repo version and dropped it. The
+logo.dev banner replaced it on 2026-12-18. Commit every change before
+deploying.
 
 ## Setup
 
@@ -17,7 +43,8 @@ npm run check          # type-check
 
 # Secrets
 ntn workers env set NOTION_API_TOKEN=ntn_...        # PAT, or internal integration token
-ntn workers env set LOGO_DEV_TOKEN=pk_xxxxxxxx      # logo.dev publishable token
+ntn workers env set LOGO_DEV_TOKEN=pk_xxxxxxxx      # logo.dev publishable token (icon)
+ntn workers env set LOGO_DEV_SECRET_KEY=sk_xxxxxxx  # logo.dev secret key (Brand API, cover)
 # Optional — defaults to "Website":
 ntn workers env set WEBSITE_PROPERTY="Website"
 

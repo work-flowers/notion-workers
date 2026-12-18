@@ -1,5 +1,6 @@
 import { Worker } from "@notionhq/workers";
 import { updatePage } from "@work-flowers/notion-worker-shared";
+import { coverIsReplaceable, prepareCover } from "./cover";
 
 const worker = new Worker();
 export default worker;
@@ -12,10 +13,18 @@ export default worker;
  *   2. Retrieves the page's `Website` property and cleans it down to a bare
  *      domain (no scheme, no `www.`, no path/query).
  *   3. Sets the page icon to the matching logo.dev company logo.
+ *   4. Sets the page cover to the brand's first social banner from the
+ *      logo.dev Brand API (see ./cover.ts), when the page has no cover or one
+ *      this Worker set. No banner, or a brand logo.dev is still crawling,
+ *      leaves the cover as it is.
  *
  * Required secrets (set with `ntn workers env set`):
  *   NOTION_API_TOKEN  – token the Notion client acts as (PAT or internal integration).
  *   LOGO_DEV_TOKEN    – logo.dev publishable token (the `pk_...` value).
+ *
+ *   LOGO_DEV_SECRET_KEY – logo.dev secret key (`sk_...`) for the Brand API.
+ *                         Without it the Worker still sets the icon and logs
+ *                         that the cover was skipped.
  *
  * Optional:
  *   WEBSITE_PROPERTY  – name of the URL property to read. Defaults to "Website".
@@ -26,11 +35,12 @@ const LOGO_DEV_BASE = "https://img.logo.dev";
 worker.webhook("setCompanyLogo", {
 	title: "Set Company Logo",
 	description:
-		"On a Notion automation trigger, reads the page's Website property and sets the page icon to the matching logo.dev company logo.",
+		"On a Notion automation trigger, reads the page's Website property and sets the page icon to the matching logo.dev company logo and the cover to the brand's logo.dev social banner.",
 	execute: async (events, { notion }) => {
 		const logoToken = process.env.LOGO_DEV_TOKEN;
 		if (!logoToken) throw new Error("LOGO_DEV_TOKEN is not configured");
 
+		const secretKey = process.env.LOGO_DEV_SECRET_KEY;
 		const websiteProperty = process.env.WEBSITE_PROPERTY ?? "Website";
 
 		for (const event of events) {
@@ -70,12 +80,35 @@ worker.webhook("setCompanyLogo", {
 				domain,
 			)}?token=${encodeURIComponent(logoToken)}`;
 
-			// Raw, silent write: an icon change otherwise notifies the page's followers.
-			await updatePage(pageId, {
+			const body: Record<string, unknown> = {
 				icon: { type: "external", external: { url: logoUrl } },
-			});
+			};
+			let coverNote: string;
+			const currentCover = "cover" in page ? (page as { cover?: unknown }).cover : null;
+			if (!secretKey) {
+				coverNote = "cover skipped: LOGO_DEV_SECRET_KEY is not configured";
+			} else if (!coverIsReplaceable(currentCover)) {
+				coverNote = "cover kept: the page has a cover set by hand";
+			} else {
+				// A cover failure must not cost the page its icon.
+				try {
+					const cover = await prepareCover(domain, secretKey);
+					if (cover.set) {
+						body.cover = { type: "file_upload", file_upload: { id: cover.uploadId } };
+						coverNote = "cover set from the logo.dev social banner";
+					} else {
+						coverNote = `no cover: ${cover.reason}`;
+					}
+				} catch (err) {
+					coverNote = `cover failed: ${(err as Error)?.message ?? err}`;
+					console.error(`Cover for ${domain} failed; setting the icon only.`, err);
+				}
+			}
 
-			console.log(`Set icon for page ${pageId} to logo for ${domain}.`);
+			// Raw, silent write: an icon change otherwise notifies the page's followers.
+			await updatePage(pageId, body);
+
+			console.log(`Set icon for page ${pageId} to logo for ${domain}; ${coverNote}.`);
 		}
 	},
 });
