@@ -10,14 +10,15 @@ When a Notion database automation fires its **Send webhook** action, this Worker
 3. Sets the page icon to `https://img.logo.dev/{domain}?token={LOGO_DEV_TOKEN}`.
 4. Sets the page **cover** to the brand's first social banner from the
    logo.dev Brand API (`GET /v2/brands?domain=…`), skipping any "banner" that
-   is really the logo or brandmark. The banner is imported into Notion as a
-   file upload (`<domain>-banner.png`), because logo.dev's asset URLs are
-   temporary and an external cover would break.
+   is really the logo or brandmark. The Worker downloads the banner and uploads it
+   to Notion (`<domain>-banner.png`), because logo.dev's asset URLs are
+   temporary, so an external cover would break, and they answer HEAD with
+   404, so Notion's own `external_url` import refuses them.
 
 ### Cover rules
 
 - Only replaced when the page has **no cover**, or a cover this Worker set
-  (`<domain>-banner.png`, or the old `<domain>-cover.svg` colour covers). A
+  (`<domain>-banner.png`/`.jpg`, or the old `<domain>-cover.svg` colour covers). A
   cover someone picked by hand is kept.
 - No brand, no banner, or a brand logo.dev is still crawling for the first
   time: the cover is left as it is and the run log says why. Press
