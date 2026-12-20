@@ -4,8 +4,8 @@
  * The cover is the brand's first social banner (the wide header image from
  * its LinkedIn/X profiles), imported into Notion as a file upload. Banner
  * URLs from logo.dev are temporary signed links, so linking one as an
- * external cover would break within hours; Notion fetches and stores it
- * instead (`file_uploads` with `mode: "external_url"`).
+ * external cover would break within hours; the Worker downloads it and
+ * uploads the bytes to Notion instead.
  *
  * Same API and banner rule as the deal-to-client-drive-folder Zap in
  * work-flowers/zapier-sdk, which files these banners into a client's Drive
@@ -17,7 +17,8 @@ const NOTION_API = "https://api.notion.com/v1";
 const NOTION_VERSION = "2026-12-01";
 /** Longest side of the PNG logo.dev renders; Notion covers display ~1500px wide. */
 const MAX_BANNER_PX = 1500;
-const UPLOAD_POLL_ATTEMPTS = 10;
+/** Notion's single-part upload limit. */
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 export type BrandLookup =
 	| { kind: "ready"; brand: any }
@@ -75,26 +76,32 @@ export function coverIsReplaceable(cover: any): boolean {
 	const url: string =
 		cover?.type === "file" ? cover?.file?.url ?? "" : cover?.type === "external" ? cover?.external?.url ?? "" : "";
 	const path = url.split("?")[0];
-	return /-(banner\.png|cover\.svg)$/i.test(path);
+	return /-(banner\.(png|jpe?g|webp)|cover\.svg)$/i.test(path);
 }
 
-/** Hand the banner to Notion to import, and wait until it is stored. */
+/** Download the banner and upload its bytes to Notion (single-part file
+ *  upload). Notion's `external_url` import can't be used: it checks the URL
+ *  with a HEAD request first, and img.logo.dev answers HEAD on its signed
+ *  asset links with 404 (GET works), so Notion refused it with "Failed to
+ *  fetch the headers of the external URL" (2026-12-20). */
 async function importBanner(bannerUrl: string, domain: string): Promise<string> {
-	const created = await notion("POST", "file_uploads", {
-		mode: "external_url",
-		external_url: bannerUrl,
-		filename: `${domain}-banner.png`,
-	});
+	const image = await fetch(bannerUrl);
+	if (!image.ok) throw new Error(`banner download for ${domain} failed (${image.status})`);
+	const contentType = (image.headers.get("content-type") ?? "image/png").split(";")[0].trim();
+	if (!contentType.startsWith("image/")) throw new Error(`banner for ${domain} is not an image (${contentType})`);
+	const bytes = await image.arrayBuffer();
+	if (bytes.byteLength > MAX_UPLOAD_BYTES) throw new Error(`banner for ${domain} is too large (${bytes.byteLength} bytes)`);
+	const extension = contentType === "image/jpeg" ? "jpg" : contentType.slice("image/".length);
+	const filename = `${domain}-banner.${extension}`;
+
+	const created = await notion("POST", "file_uploads", { mode: "single_part", filename, content_type: contentType });
 	const uploadId = typeof created?.id === "string" ? created.id : "";
 	if (!uploadId) throw new Error("file_upload create returned no id");
 
-	let status = typeof created?.status === "string" ? created.status : "pending";
-	for (let i = 0; i < UPLOAD_POLL_ATTEMPTS && status === "pending"; i++) {
-		await new Promise((r) => setTimeout(r, 1000));
-		const poll = await notion("GET", `file_uploads/${uploadId}`);
-		status = typeof poll?.status === "string" ? poll.status : "pending";
-	}
-	if (status !== "uploaded") throw new Error(`Notion could not import the banner for ${domain} (status: ${status})`);
+	const form = new FormData();
+	form.append("file", new Blob([bytes], { type: contentType }), filename);
+	const sent = await notion("POST", `file_uploads/${uploadId}/send`, form);
+	if (sent?.status !== "uploaded") throw new Error(`Notion did not store the banner for ${domain} (status: ${sent?.status})`);
 	return uploadId;
 }
 
@@ -112,7 +119,7 @@ export async function prepareCover(domain: string, secretKey: string): Promise<C
 	return { set: true, uploadId, bannerUrl };
 }
 
-async function notion(method: "GET" | "POST", path: string, body?: unknown): Promise<any> {
+async function notion(method: "POST", path: string, body?: unknown): Promise<any> {
 	const token = process.env.NOTION_API_TOKEN;
 	if (!token) throw new Error("NOTION_API_TOKEN is not configured");
 	const res = await fetch(`${NOTION_API}/${path}`, {
@@ -120,9 +127,10 @@ async function notion(method: "GET" | "POST", path: string, body?: unknown): Pro
 		headers: {
 			Authorization: `Bearer ${token}`,
 			"Notion-Version": NOTION_VERSION,
-			"Content-Type": "application/json",
+			// FormData sets its own multipart boundary.
+			...(body instanceof FormData ? {} : { "Content-Type": "application/json" }),
 		},
-		body: body ? JSON.stringify(body) : undefined,
+		body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
 	});
 	if (!res.ok) throw new Error(`Notion ${method} /${path} failed: ${res.status} ${await res.text()}`);
 	return await res.json();
