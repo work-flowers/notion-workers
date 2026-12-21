@@ -540,6 +540,9 @@ fate is a feature.
   per-view filtered subscriptions. Its `?mock` mode runs every flow with writes
   held in memory, which is how to demo a writing block without touching real
   data; `?debug` is its binding-health panel.
+- **`workers/crm-template-desk`** — a portable copy of `crm-deal-desk` cut
+  down to the workFlowers CRM Template (no FX, no Declined, no ids), for the
+  Marketplace template. Its README lists what differs.
 
 - **`workers/order-desk-demo`** — the shareable one: a generic rebuild of the
   Knoxx order desk over six seeded, entirely fictional databases (Cauldron &
