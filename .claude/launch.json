@@ -84,6 +84,20 @@
 				"--strictPort"
 			],
 			"port": 5180
+		},
+		{
+			"name": "social-post-metrics",
+			"runtimeExecutable": "npm",
+			"runtimeArgs": [
+				"run",
+				"dev:block",
+				"--workspace=notion-worker-social-post-metrics",
+				"--",
+				"--port",
+				"5181",
+				"--strictPort"
+			],
+			"port": 5181
 		}
 	]
 }
