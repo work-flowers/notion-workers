@@ -1,0 +1,437 @@
+/*
+ * Chrome (surfaces, borders, ink, spacing) comes from NDS tokens, so the block
+ * follows the page's theme. The two series are the workFlowers azure and
+ * violet steps validated for newsletter-dashboard against Notion's light
+ * (#ffffff) and dark (#202020) card surfaces; see docs/custom-blocks.md.
+ * Impressions (bars) are azure, engagement rate (line) violet, and the legend
+ * plus the tooltip carry identity as well as colour.
+ */
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: transparent;
+}
+
+.sc-root {
+	--series-1: #1479e1;
+	--series-2: #7a2e96;
+	--ink-muted: color-mix(in oklab, var(--content-primary) 50%, transparent);
+	--grid: color-mix(in oklab, var(--content-primary) 10%, transparent);
+	--track: color-mix(in oklab, var(--content-primary) 7%, transparent);
+	--good: #006300;
+	--bad: #d03b3b;
+
+	width: 100%;
+	color: var(--content-primary);
+	font-family: var(--font-sans);
+	font-size: 14px;
+	line-height: 1.45;
+}
+
+.sc-root[data-display-mode="dark"] {
+	--series-1: #3a92f0;
+	--series-2: #c264c0;
+	--good: #0ca30c;
+	--bad: #e66767;
+}
+
+.sc-root[data-mock="true"] {
+	min-height: 100vh;
+	padding: var(--spacing-16);
+	background: var(--bg-base);
+}
+
+.sc-muted {
+	color: var(--ink-muted);
+}
+
+.sc-sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+}
+
+.sc-dash {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-16);
+	padding: var(--spacing-4) 0;
+	transition: opacity 120ms ease;
+}
+
+.sc-dash.is-stale {
+	opacity: 0.65;
+}
+
+.sc-empty {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-4);
+	padding: var(--spacing-16);
+	border: 1px solid var(--border-primary);
+	border-radius: var(--radius-12, 12px);
+}
+
+/* ---------- header ---------- */
+
+.sc-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: var(--spacing-12);
+}
+
+.sc-header h1 {
+	margin: 0;
+	font-size: 18px;
+	font-weight: var(--font-weight-semibold, 600);
+}
+
+.sc-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--spacing-8);
+}
+
+.sc-seg {
+	display: inline-flex;
+	padding: 2px;
+	border: 1px solid var(--border-primary);
+	border-radius: var(--radius-8, 8px);
+	background: var(--bg-elevated);
+}
+
+.sc-seg button {
+	padding: 4px 10px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--content-secondary, var(--ink-muted));
+	font: inherit;
+	font-size: 13px;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.sc-seg.is-small button {
+	padding: 2px 8px;
+	font-size: 12px;
+}
+
+.sc-seg button:hover {
+	color: var(--content-primary);
+}
+
+.sc-seg button.is-on {
+	background: var(--bg-interactive-strong, var(--series-1));
+	color: var(--content-on-interactive-strong, #fff);
+}
+
+.sc-picker select {
+	padding: 5px 8px;
+	border: 1px solid var(--border-primary);
+	border-radius: var(--radius-8, 8px);
+	background: var(--bg-elevated);
+	color: var(--content-primary);
+	font: inherit;
+	font-size: 13px;
+	max-width: 210px;
+}
+
+/* ---------- tiles ---------- */
+
+.sc-tiles {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+	gap: var(--spacing-8);
+}
+
+.sc-tile {
+	padding: var(--spacing-12);
+	border: 1px solid var(--border-primary);
+	border-radius: var(--radius-12, 12px);
+	background: var(--bg-elevated);
+}
+
+.sc-tile-label {
+	color: var(--ink-muted);
+	font-size: 12px;
+}
+
+.sc-tile-value {
+	margin: 2px 0;
+	font-size: 22px;
+	font-weight: var(--font-weight-semibold, 600);
+	font-variant-numeric: tabular-nums;
+}
+
+.sc-delta {
+	font-size: 12px;
+}
+
+.sc-delta.is-up {
+	color: var(--good);
+}
+
+.sc-delta.is-down {
+	color: var(--bad);
+}
+
+/* ---------- cards ---------- */
+
+.sc-card {
+	padding: var(--spacing-12) var(--spacing-16);
+	border: 1px solid var(--border-primary);
+	border-radius: var(--radius-12, 12px);
+	background: var(--bg-elevated);
+	min-width: 0;
+}
+
+.sc-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-8);
+	margin-bottom: var(--spacing-8);
+}
+
+.sc-card-head h2 {
+	margin: 0;
+	font-size: 14px;
+	font-weight: var(--font-weight-semibold, 600);
+}
+
+.sc-card-head .sc-muted {
+	font-size: 12px;
+}
+
+.sc-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+	gap: var(--spacing-12);
+}
+
+/* ---------- trend chart ---------- */
+
+.sc-legend {
+	display: flex;
+	gap: var(--spacing-12);
+	font-size: 12px;
+	color: var(--ink-muted);
+}
+
+.sc-swatch {
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	margin-right: 4px;
+	vertical-align: -1px;
+	border-radius: 2px;
+}
+
+.sc-swatch.is-bar {
+	background: var(--series-1);
+}
+
+.sc-swatch.is-line {
+	height: 3px;
+	vertical-align: 2px;
+	background: var(--series-2);
+}
+
+.sc-chart {
+	position: relative;
+	width: 100%;
+}
+
+.sc-chart svg {
+	display: block;
+}
+
+.sc-grid-line {
+	stroke: var(--grid);
+}
+
+.sc-axis {
+	fill: var(--ink-muted);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
+.sc-bar {
+	fill: var(--series-1);
+	opacity: 0.85;
+}
+
+.sc-bar.is-hover {
+	opacity: 1;
+}
+
+.sc-line {
+	fill: none;
+	stroke: var(--series-2);
+	stroke-width: 2;
+	stroke-linejoin: round;
+}
+
+.sc-dot {
+	fill: var(--series-2);
+	pointer-events: none;
+}
+
+.sc-tip {
+	position: absolute;
+	top: 0;
+	width: 180px;
+	padding: 6px 8px;
+	border: 1px solid var(--border-primary);
+	border-radius: 8px;
+	background: var(--bg-elevated);
+	box-shadow: var(--shadow-md, 0 4px 12px rgb(0 0 0 / 12%));
+	font-size: 12px;
+	pointer-events: none;
+}
+
+/* ---------- breakdown bars ---------- */
+
+.sc-bars {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-8);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.sc-bar-row {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--spacing-8);
+	font-size: 13px;
+}
+
+.sc-bar-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sc-bar-value {
+	font-variant-numeric: tabular-nums;
+	font-weight: var(--font-weight-medium, 500);
+}
+
+.sc-bar-track {
+	height: 6px;
+	margin: 3px 0 2px;
+	border-radius: 3px;
+	background: var(--track);
+	overflow: hidden;
+}
+
+.sc-bar-fill {
+	height: 100%;
+	border-radius: 3px;
+	background: var(--series-1);
+}
+
+.sc-bar-meta {
+	font-size: 11px;
+}
+
+/* ---------- table ---------- */
+
+.sc-table-wrap {
+	overflow-x: auto;
+}
+
+.sc-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+
+.sc-table th,
+.sc-table td {
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--grid);
+	text-align: left;
+	vertical-align: top;
+	white-space: nowrap;
+}
+
+.sc-table th {
+	font-weight: var(--font-weight-medium, 500);
+	color: var(--ink-muted);
+}
+
+.sc-table th button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.sc-table .is-num {
+	text-align: right;
+}
+
+.sc-table td.sc-post {
+	white-space: normal;
+	min-width: 220px;
+	max-width: 420px;
+}
+
+.sc-post-meta {
+	font-size: 11px;
+}
+
+.sc-link {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--content-primary);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	text-decoration: underline;
+	text-decoration-color: var(--grid);
+	text-underline-offset: 2px;
+}
+
+.sc-link:hover {
+	text-decoration-color: currentColor;
+}
+
+.sc-link.is-quiet {
+	color: var(--ink-muted);
+	font-size: 11px;
+}
+
+.sc-more {
+	margin-top: var(--spacing-8);
+	padding: 4px 10px;
+	border: 1px solid var(--border-primary);
+	border-radius: var(--radius-8, 8px);
+	background: transparent;
+	color: var(--content-primary);
+	font: inherit;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.sc-foot {
+	font-size: 12px;
+}
