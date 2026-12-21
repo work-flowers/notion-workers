@@ -1,0 +1,185 @@
+/*
+ * Chrome from NDS tokens so the block follows the page theme. The only fixed
+ * colours are the up/down deltas, the same pair newsletter-dashboard
+ * validated against Notion's light and dark surfaces.
+ */
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: transparent;
+}
+
+.pm-shell {
+	--delta-good: #006300;
+	--delta-bad: #d03b3b;
+	--track: color-mix(in oklab, var(--content-primary) 12%, transparent);
+	--marker: #1479e1;
+
+	width: 100%;
+	color: var(--content-primary);
+	font-family: var(--font-sans);
+	font-size: 14px;
+	line-height: 1.45;
+}
+
+.pm-shell[data-display-mode="dark"] {
+	--delta-good: #0ca30c;
+	--delta-bad: #e66767;
+	--marker: #3a92f0;
+}
+
+.pm-shell[data-mock="true"] {
+	min-height: 100vh;
+	padding: var(--spacing-16);
+	background: var(--bg-base);
+}
+
+.pm-root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--spacing-12);
+	padding: var(--spacing-4) 0;
+	transition: opacity 120ms ease;
+}
+
+.pm-root[data-stale="true"] {
+	opacity: 0.6;
+}
+
+.pm-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--spacing-8);
+}
+
+.pm-title {
+	font-weight: 600;
+}
+
+.pm-meta,
+.pm-foot,
+.pm-note {
+	color: var(--content-secondary);
+	font-size: 12px;
+}
+
+.pm-note {
+	margin: 0;
+	font-size: 14px;
+}
+
+.pm-error {
+	color: var(--delta-bad);
+}
+
+.pm-foot {
+	margin: 0;
+}
+
+.pm-tiles {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+	gap: var(--spacing-8);
+}
+
+.pm-tile {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: var(--spacing-12);
+	border: 1px solid var(--border-primary);
+	border-radius: var(--radius-8);
+	background: var(--bg-elevated);
+}
+
+.pm-label {
+	color: var(--content-secondary);
+	font-size: 12px;
+}
+
+.pm-value {
+	font-size: 22px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.pm-delta {
+	font-size: 12px;
+	color: var(--content-tertiary);
+}
+
+.pm-delta[data-tone="up"] {
+	color: var(--delta-good);
+}
+
+.pm-delta[data-tone="down"] {
+	color: var(--delta-bad);
+}
+
+.pm-rank {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing-8);
+	margin-top: var(--spacing-4);
+	color: var(--content-tertiary);
+	font-size: 11px;
+}
+
+.pm-bar {
+	position: relative;
+	flex: 1;
+	height: 4px;
+	border-radius: 2px;
+	background: var(--track);
+}
+
+.pm-bar-median {
+	position: absolute;
+	left: 50%;
+	top: -3px;
+	width: 1px;
+	height: 10px;
+	background: var(--content-tertiary);
+}
+
+.pm-bar-dot {
+	position: absolute;
+	top: 50%;
+	width: 8px;
+	height: 8px;
+	margin-left: -4px;
+	border-radius: 50%;
+	background: var(--marker);
+	transform: translateY(-50%);
+}
+
+.pm-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+
+.pm-table th,
+.pm-table td {
+	padding: var(--spacing-4) var(--spacing-8);
+	border-bottom: 1px solid var(--border-primary);
+	text-align: right;
+}
+
+.pm-table th:first-child {
+	text-align: left;
+	font-weight: 400;
+}
+
+.pm-table thead th {
+	color: var(--content-secondary);
+	font-size: 12px;
+	font-weight: 500;
+}
