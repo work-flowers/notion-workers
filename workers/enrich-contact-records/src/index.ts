@@ -1,7 +1,7 @@
 import { CREDENTIAL_VALUE, Worker } from "@notionhq/workers";
 import { enrichContact, type Deps } from "./enrich.js";
 import { restApi, type NotionApi } from "./notion.js";
-import { extractPageId, isEmptyPing } from "./payload.js";
+import { extractClickerId, extractPageId, isEmptyPing } from "./payload.js";
 import { liveSources } from "./sources.js";
 
 const worker = new Worker();
@@ -35,7 +35,8 @@ worker.credential("APOLLO_API_KEY", {
  *     Primary Email and no LinkedIn URL, or when the event is this Worker's
  *     own write coming back.
  *   - `onEnrichButton`: the Enrich button -> Send webhook. Always runs, and
- *     always writes its outcome to Enrichment Notes.
+ *     always writes its outcome to Enrichment Notes, @mentioning whoever
+ *     pressed it.
  * Either accepts `{"data":{"id":"<page id>"},"dryRun":true}` to look
  * everything up and log what would be written, writing nothing.
  *
@@ -88,7 +89,9 @@ async function handle(events: any[], pressedByUser: boolean): Promise<void> {
 		// A Notion automation or button never sends `dryRun`.
 		const dryRun = (event.body as any)?.dryRun === true;
 		const started = Date.now();
-		const result = await enrichContact(liveDeps(), pageId, { pressedByUser, dryRun });
+		const clickedBy = pressedByUser ? extractClickerId(event.body) : null;
+		if (pressedByUser && !clickedBy) console.log(`${tag} no source.user_id in the button payload; notes will name nobody`);
+		const result = await enrichContact(liveDeps(), pageId, { pressedByUser, clickedBy, dryRun });
 		console.log(`${tag} ${Date.now() - started}ms ${JSON.stringify(result)}`);
 	}
 }

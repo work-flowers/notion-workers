@@ -19,7 +19,7 @@ Two webhooks, both on **Contacts**:
 | Webhook | Sent by | Behaviour |
 |---|---|---|
 | `onContactEvent` | Database automations: **Page added**, and **Linkedin edited** → Send webhook | Automatic run: skipped when the contact has no Primary Email and no LinkedIn URL, or when the edit is this Worker's own write coming back; writes nothing when it finds nothing new |
-| `onEnrichButton` | The **Enrich** button property → Send webhook | Always runs, always records its outcome in `Enrichment Notes` |
+| `onEnrichButton` | The **Enrich** button property → Send webhook | Always runs, always records its outcome in `Enrichment Notes`, opening with an @mention of whoever pressed it (`source.user_id`) |
 
 URLs: `ntn workers webhooks list` from this directory. Which properties the automation
 sends doesn't matter: only `data.id` is read, and the page is read fresh (a read is free
@@ -109,7 +109,11 @@ Search shape: see "Unverified" below.
   at 30 s; here the request simply has a 60 s timeout.
 - **A same-address Primary is no change.** The Zap counted re-setting the Primary it
   already had as "something new" and so wrote on every such run; the Worker doesn't.
-- **Silent writes.** The PATCH sends `notifications: { mode: "silent" }`.
+- **Silent writes, except with a mention.** The PATCH sends `notifications: { mode: "silent" }`,
+  except on a button press, whose notes @mention the person who pressed it: `silent`
+  [also suppresses alerts for @mentions](https://developers.notion.com/reference/patch-page).
+  A normal write also notifies anyone following the contact page. If Notion refuses the
+  mention, the write is retried without it (and silently).
 - **Dry run.** `{"data":{"id":"<page id>"},"dryRun":true}` to either webhook runs every
   lookup and logs the PATCH it would send and the photo it would import, writing nothing.
 

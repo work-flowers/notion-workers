@@ -60,6 +60,9 @@ export interface RunOptions {
 	 *  never skipped as an echo or for lacking an identifier, and always
 	 *  writes its outcome. */
 	pressedByUser: boolean;
+	/** The Notion user who pressed the button, @mentioned at the start of the
+	 *  notes. Absent on automatic runs. */
+	clickedBy?: string | null;
 	/** Look everything up, write nothing (no photo import, no PATCH), and
 	 *  return what would have been written. */
 	dryRun: boolean;
@@ -317,15 +320,18 @@ interface PageWrite {
 	stampEnriched: boolean;
 	uploadId: string | null;
 	notes: string;
+	/** Notion user to @mention at the start of the notes. */
+	mention?: string | null;
 }
 
-/** The PATCH body a write sends. */
+/** The PATCH body a write sends. Silent, except when the notes @mention
+ *  someone: `silent` also suppresses the alert for a mention. */
 function buildPatch(deps: Deps, w: PageWrite): Record<string, any> {
 	const now = deps.now();
 	const properties: Record<string, unknown> = { ...w.properties };
 	if (w.stampEnriched) properties["Last Enriched"] = { date: { start: now } };
-	properties[NOTES_PROPERTY] = { rich_text: notesRichText(`${now.slice(0, 10)}: ${w.notes}`) };
-	const body: Record<string, any> = { properties, notifications: { mode: "silent" } };
+	properties[NOTES_PROPERTY] = { rich_text: notesRichText(`${now.slice(0, 10)}: ${w.notes}`, w.mention) };
+	const body: Record<string, any> = { properties, notifications: { mode: w.mention ? "default" : "silent" } };
 	if (w.uploadId) {
 		const file = { type: "file_upload", file_upload: { id: w.uploadId } };
 		body.icon = file;
@@ -335,8 +341,9 @@ function buildPatch(deps: Deps, w: PageWrite): Record<string, any> {
 }
 
 /** One PATCH of the contact page. A 400 naming the photo or the notes
- *  property is retried once without that part, so neither can cost the run
- *  its property updates; a trashed page ends the run quietly; anything else
+ *  property is retried once without that part, and a refused write with an
+ *  @mention once without the mention, so none can cost the run its property
+ *  updates; a trashed page ends the run quietly; anything else
  *  throws (429/409/5xx are already retried in notion.ts). */
 async function writeContactPage(
 	deps: Deps,
@@ -346,6 +353,7 @@ async function writeContactPage(
 	const body = buildPatch(deps, w);
 	let iconError: string | undefined;
 	let notesError: string | undefined;
+	let mentioning = Boolean(w.mention);
 	for (;;) {
 		const res = await deps.notion.request("PATCH", `/pages/${pageId}`, body);
 		if (res.ok) return { archived: false, iconError, notesError };
@@ -359,6 +367,16 @@ async function writeContactPage(
 			delete body.icon;
 			delete body.cover;
 			iconError = `Notion rejected the stored photo (${detail})`;
+			continue;
+		}
+		// Whatever the message says: how Notion words a user it won't mention
+		// isn't documented, and the write is worth more than the mention.
+		if (mentioning && (res.status === 400 || res.status === 403 || res.status === 404)) {
+			deps.log(`Write with an @mention of ${w.mention} rejected for ${pageId}; writing without the mention (${detail})`);
+			const plain = buildPatch(deps, { ...w, mention: null });
+			body.properties[NOTES_PROPERTY] = plain.properties[NOTES_PROPERTY];
+			body.notifications = plain.notifications;
+			mentioning = false;
 			continue;
 		}
 		if (res.status === 400 && body.properties[NOTES_PROPERTY] && res.text.includes(NOTES_PROPERTY)) {
@@ -530,7 +548,7 @@ async function updateContactRecord(
 		return { ...outcome, pageWritten: false };
 	}
 
-	const write: PageWrite = { properties, stampEnriched: true, uploadId, notes: describe(outcome) };
+	const write: PageWrite = { properties, stampEnriched: true, uploadId, notes: describe(outcome), mention: opts.clickedBy };
 	if (opts.dryRun) {
 		return { ...outcome, plannedPatch: buildPatch(deps, write), photoToImport };
 	}
@@ -652,7 +670,13 @@ export async function enrichContact(deps: Deps, pageId: string, opts: RunOptions
 			deps.log(`Nothing found for ${pageId}; page not written.`);
 			return { ...result, pageWritten: false };
 		}
-		const write: PageWrite = { properties: {}, stampEnriched: false, uploadId: null, notes: outcomeSummary(result) };
+		const write: PageWrite = {
+			properties: {},
+			stampEnriched: false,
+			uploadId: null,
+			notes: outcomeSummary(result),
+			mention: opts.clickedBy,
+		};
 		if (opts.dryRun) return { ...result, dryRun: true, plannedPatch: buildPatch(deps, write) };
 		const res = await writeContactPage(deps, pageId, write);
 		return res.archived ? { ...result, emailPath: "page-archived" } : { ...result, notesError: res.notesError };

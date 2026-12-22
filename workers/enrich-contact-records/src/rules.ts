@@ -767,8 +767,15 @@ export function richText(content: string): unknown[] {
 /** The Enrichment Notes value: the text, with every http(s) URL in it turned
  *  into a link so the name search's candidate profiles are one click away.
  *  Each segment stays under Notion's per-segment limit; the whole value is
- *  capped at the same length the single segment used to be. */
-export function notesRichText(content: string): unknown[] {
+ *  capped at the same length the single segment used to be. With
+ *  `mentionUserId`, it opens with an @mention of that Notion user. */
+export function notesRichText(content: string, mentionUserId?: string | null): unknown[] {
+  if (mentionUserId) {
+    return [
+      { type: "mention", mention: { type: "user", user: { id: mentionUserId } } },
+      ...notesRichText(` ${content}`),
+    ];
+  }
   const text = content.slice(0, RICH_TEXT_MAX_CHARS);
   const out: unknown[] = [];
   const re = /https?:\/\/[^\s,()]+/g;
