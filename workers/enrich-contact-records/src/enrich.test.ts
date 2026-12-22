@@ -5,6 +5,7 @@ import { enrichContact, type Deps } from "./enrich.js";
 import { companyKeys, pickNameSearchHit } from "./namesearch.js";
 import type { NotionApi, NotionResponse } from "./notion.js";
 import type { HttpResult, Sources } from "./sources.js";
+import { extractClickerId } from "./payload.js";
 import { matchName, notesRichText } from "./rules.js";
 
 // --- Fixtures ----------------------------------------------------------------
@@ -77,11 +78,12 @@ function harness(opts: {
 	search?: (p: any) => HttpResult;
 	apollo?: (body: any) => HttpResult;
 	upload?: { content_type?: string; content_length?: number; status?: string };
+	patch?: (body: any) => { json: any; status: number } | null;
 }): Harness {
 	const calls: { kind: string; arg: any }[] = [];
 	const notion: NotionApi = {
 		async request(method, path, body): Promise<NotionResponse> {
-			calls.push({ kind: `notion ${method} ${path}`, arg: body });
+			calls.push({ kind: `notion ${method} ${path}`, arg: structuredClone(body) });
 			const r = (json: any, status = 200) => ({ status, ok: status < 300, json, text: JSON.stringify(json) });
 			if (method === "GET" && path.startsWith("/pages/")) return r(opts.page ?? page());
 			if (method === "POST" && path === "/file_uploads") return r({ id: "upl_1", status: "pending" });
@@ -93,6 +95,8 @@ function harness(opts: {
 					content_length: opts.upload?.content_length ?? 50_000,
 				});
 			}
+			const refused = method === "PATCH" ? opts.patch?.(body) : null;
+			if (refused) return r(refused.json, refused.status);
 			if (method === "PATCH") return r({ object: "page", id: PAGE });
 			return r({}, 404);
 		},
@@ -128,7 +132,7 @@ function harness(opts: {
 
 const kinds = (h: Harness, k: string) => h.calls.filter((c) => c.kind === k);
 const notesText = (patch: any) =>
-	(patch?.properties?.["Enrichment Notes"]?.rich_text ?? []).map((s: any) => s.text.content).join("");
+	(patch?.properties?.["Enrichment Notes"]?.rich_text ?? []).map((s: any) => s.text?.content ?? "@").join("");
 const auto = { pressedByUser: false, dryRun: false };
 const button = { pressedByUser: true, dryRun: false };
 
@@ -480,4 +484,62 @@ test("harvestEmployerDomain falls back to the raw REST companyWebsites", async (
 	assert.equal(harvestEmployerDomain({ experience: [{ position: "x" }], companyWebsites: ["https://vanta.com/"] }), "vanta.com");
 	assert.equal(harvestEmployerDomain({ companyWebsites: [{ url: "http://www.vanta.com" }] }), "vanta.com");
 	assert.equal(harvestEmployerDomain({}), "");
+});
+
+// --- The @mention of whoever pressed the button -------------------------------------
+
+const clicked = { ...button, clickedBy: PERSON };
+const MENTION = { type: "mention", mention: { type: "user", user: { id: PERSON } } };
+const hasMention = (body: any) =>
+	(body.properties["Enrichment Notes"]?.rich_text ?? []).some((s: any) => s.type === "mention");
+
+test("extractClickerId reads source.user_id, and only a real id", () => {
+	assert.equal(extractClickerId({ source: { user_id: PERSON }, data: { id: PAGE } }), PERSON);
+	assert.equal(extractClickerId(JSON.stringify({ source: { user_id: PERSON.replace(/-/g, "") } })), PERSON);
+	for (const b of [null, "", "x", {}, { source: {} }, { source: { user_id: "" } }, { source: { user_id: 7 } }]) {
+		assert.equal(extractClickerId(b), null);
+	}
+});
+
+test("button press: the notes open with a mention, and the write may notify", async () => {
+	const h = harness({});
+	await enrichContact(h.deps, PAGE, clicked);
+	const [patch] = h.patches();
+	assert.deepEqual(patch.properties["Enrichment Notes"].rich_text[0], MENTION);
+	assert.match(notesText(patch), /^@ 2026-12-14: Contact enriched via HarvestAPI/);
+	assert.deepEqual(patch.notifications, { mode: "default" });
+});
+
+test("button press that finds nothing also mentions the clicker", async () => {
+	const h = harness({ harvest: () => ok({}, 404) });
+	await enrichContact(h.deps, PAGE, clicked);
+	assert.match(notesText(h.patches()[0]), /^@ 2026-12-14: Enrichment skipped/);
+});
+
+test("no clicker in the payload: no mention, still silent", async () => {
+	const h = harness({});
+	await enrichContact(h.deps, PAGE, button);
+	assert.equal(hasMention(h.patches()[0]), false);
+	assert.deepEqual(h.patches()[0].notifications, { mode: "silent" });
+});
+
+test("a rejected mention costs only the mention", async () => {
+	for (const status of [400, 404]) {
+		const h = harness({
+			patch: (b) => (hasMention(b) ? { status, json: { message: "Could not find user with ID" } } : null),
+		});
+		await enrichContact(h.deps, PAGE, clicked);
+		const [first, second, ...rest] = h.patches();
+		assert.equal(rest.length, 0);
+		assert.match(notesText(second), /^2026-12-14: Contact enriched/);
+		assert.deepEqual(second.notifications, { mode: "silent" });
+		assert.deepEqual(second.icon, first.icon);
+		assert.equal(second.properties["Primary Email"].email, "alice.peng@moxa.com");
+	}
+});
+
+test("a write that keeps failing without the mention still throws", async () => {
+	const h = harness({ patch: () => ({ status: 400, json: { message: "nope" } }) });
+	await assert.rejects(enrichContact(h.deps, PAGE, clicked), /PATCH failed/);
+	assert.equal(h.patches().length, 2);
 });

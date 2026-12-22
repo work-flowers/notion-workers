@@ -31,12 +31,8 @@ export function isEmptyPing(value: unknown): boolean {
 	return false;
 }
 
-/**
- * The triggering page's id. Notion's automation envelope nests the page under
- * `data` (`{ source: {...}, data: { object: "page", id } }`); a custom body
- * may carry `pageId`/`page_id`/`id` at the top level instead.
- */
-export function extractPageId(body: unknown): string | null {
+/** The body as an object, parsing it first when it arrives as a JSON string. */
+function asObject(body: unknown): any | null {
 	let b: any = body;
 	if (typeof b === "string") {
 		try {
@@ -45,7 +41,25 @@ export function extractPageId(body: unknown): string | null {
 			return null;
 		}
 	}
-	if (!b || typeof b !== "object") return null;
+	return b && typeof b === "object" ? b : null;
+}
+
+/** The Notion user who pressed the button (`source.user_id`), or null when
+ *  the payload names nobody. */
+export function extractClickerId(body: unknown): string | null {
+	const id = asObject(body)?.source?.user_id;
+	const m = typeof id === "string" ? id.match(UUID_RE) : null;
+	return m ? normalizeUuid(m[0]) : null;
+}
+
+/**
+ * The triggering page's id. Notion's automation envelope nests the page under
+ * `data` (`{ source: {...}, data: { object: "page", id } }`); a custom body
+ * may carry `pageId`/`page_id`/`id` at the top level instead.
+ */
+export function extractPageId(body: unknown): string | null {
+	const b = asObject(body);
+	if (!b) return null;
 	const candidates = [b?.data?.id, b?.data?.page_id, b?.data?.pageId, b?.pageId, b?.page_id, b?.id];
 	for (const c of candidates) {
 		if (typeof c === "string") {
