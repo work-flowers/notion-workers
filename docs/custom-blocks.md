@@ -264,7 +264,14 @@ read at runtime via `useParent()`:
   shows on every row's page, which beats pasting the block into each page body
   or a template. This is done in the UI: the Notion MCP's `update-data-source`
   `page_layout` schema has no custom-block module yet (as of 2026-11-12), so
-  don't conclude from it that layouts can't hold one. Whether `usePage()` there
+  don't conclude from it that layouts can't hold one.
+- **In a page layout, don't declare a `containing_page` grant.** Its approval
+  follows the page, so every row is a new containing page and viewers are
+  asked to approve the block again on each one (seen on `social-post-metrics`,
+  2026-12-22, TKT-1132). The row is covered by `page.read` on the bound data
+  source, which is approved once per data source. Blocks that sit in one
+  page body (stage-gate in a project template, for instance) are hit the same
+  way, once per page they appear on. Whether `usePage()` there
   returns the row being viewed is untested; `partnerstack-sync`'s block relies
   on it.
 

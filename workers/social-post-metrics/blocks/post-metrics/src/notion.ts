@@ -10,37 +10,50 @@ export const DATA_SOURCE_KEY = "posts"
 const PEER_LIMIT = 999
 
 /**
- * The id of the page hosting the block, or null (not on a page, not loaded
- * yet, or unreadable). custom-blocks 0.8 doesn't hand out the containing
- * page's id, but its snapshot carries the page URL, which ends in it. Same
- * approach as partnerstack-sync's program summary.
+ * The id of the page hosting the block. custom-blocks 0.8 doesn't hand out
+ * the containing page's id, but its snapshot carries the page URL, which ends
+ * in it. Same approach as partnerstack-sync's program summary.
+ *
+ * The block declares no `containing_page` grant (see `src/index.ts`): the
+ * containing page is a Social Content row, covered by the data source grant.
+ * If the host ever refuses that read, `error` carries its message so the
+ * block says so instead of claiming it is on the wrong page.
  */
-export function useContainingPageId(): { id: string | null; resolved: boolean } {
+export function useContainingPageId(): { id: string | null; resolved: boolean; error?: string } {
 	const containing = useContainingPage()
 	const page = containing.status === "success" && containing.type === "page" ? containing.page : null
 	const settledWithoutPage =
 		containing.status === "error" || (containing.status === "success" && containing.type !== "page")
 	const [id, setId] = useState<string | null>(null)
 	const [resolved, setResolved] = useState(false)
+	const [error, setError] = useState<string | undefined>(undefined)
 	const hasPage = page !== null
 	useEffect(() => {
 		setId(null)
 		setResolved(false)
+		setError(undefined)
 		if (!page) return
 		return page.subscribe({
 			onSnapshot: (data) => {
 				setId(normalizePageId(data.url))
+				setError(undefined)
 				setResolved(true)
 			},
-			onError: () => {
+			onError: (e) => {
 				setId(null)
+				setError("code" in e && e.code ? `${e.code}: ${e.message}` : e.message)
 				setResolved(true)
 			},
 		})
 		// Every containing-page reference resolves to the current host page.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [hasPage])
-	return { id, resolved: resolved || settledWithoutPage }
+	const containingError = containing.status === "error" ? containing.error.message : undefined
+	return {
+		id,
+		resolved: resolved || settledWithoutPage,
+		...((error ?? containingError) ? { error: error ?? containingError } : {}),
+	}
 }
 
 export type PostState =
