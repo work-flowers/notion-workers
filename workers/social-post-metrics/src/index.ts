@@ -27,7 +27,13 @@ worker.customBlock("socialPostMetrics", {
 	command: "npx vite build",
 	output: "dist",
 	version: 1,
-	grants: [{ action: "page.read", resource: ["data_sources", "containing_page"] }],
+	// Deliberately no `containing_page` grant. Approval of a containing-page
+	// grant follows the page, so in a page layout, where every row is a
+	// different containing page, Notion asked viewers to approve the block
+	// again on every post (TKT-1132). The page the block sits on is itself a
+	// row of the bound source, which `page.read` on `data_source:posts`
+	// already covers, and that approval is given once per data source.
+	grants: [{ action: "page.read", resource: "data_source:posts" }],
 	dataSources: {
 		posts: {
 			name: "Social posts",

@@ -32,7 +32,8 @@ function Block() {
 	const peers = usePeers()
 
 	let state: AppState
-	if (containing.resolved && !containing.id) state = { status: "no-post" }
+	if (containing.error) state = { status: "error", message: `couldn't read the page this block is on (${containing.error})` }
+	else if (containing.resolved && !containing.id) state = { status: "no-post" }
 	else if (post.status === "error") {
 		// The page exists but isn't a row of the bound source (or isn't readable through it).
 		state = { status: "no-post", detail: post.message }

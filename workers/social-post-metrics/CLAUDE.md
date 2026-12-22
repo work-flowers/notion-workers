@@ -55,6 +55,19 @@ MCP's `page_layout` schema has no custom-block module. Bind `posts` to the
 Social Content data source and map the keys (names match the properties). On a
 page that isn't a Social Content row it says where it belongs instead.
 
+### Grants: no `containing_page` (TKT-1132)
+
+The block declares only `page.read` on `data_source:posts`. It shipped with
+`containing_page` as well, and Notion then asked for approval again on **every
+post page**: a `containing_page` approval follows the page, and in a page
+layout each row is a different containing page. A `data_source:<key>`
+approval is given once per bound data source. The page the block sits on is
+a Social Content row, which the data source grant covers, so the block reads
+the containing page's URL (for its id) and the row itself under that grant.
+Don't add `containing_page` back; if the host ever refuses the containing-page
+read, the block shows the error code rather than the "add me to the layout"
+note. Changing grants made viewers approve once more after the deploy.
+
 `?mock` renders a fictional fixture (`&post=p07` an X post, `&post=new` the
 empty state, `&theme=dark`). This repo is public: no real post data in the
 fixture or tests.
