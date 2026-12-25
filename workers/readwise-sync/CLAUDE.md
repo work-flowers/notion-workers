@@ -17,7 +17,7 @@ Highlights themselves are not synced, only per-book metadata and the highlight c
 
 ## Sync
 
-One capability, `readwiseBooksSync`: `replace` mode, every `6h`. Each call refetches both lists (3 requests) and returns the next 250 changes in a stable order, so no state carries the library. Replace mode removes books deleted in Readwise or moved to the `deleted` shelf.
+Two syncs, both `replace` mode. `readingGoalsSync` is described under Genres and goals below. `readwiseBooksSync` runs every `6h`. Each call refetches both lists (3 requests) plus the genre labels (1 request) and returns the next 250 changes in a stable order, so no state carries the library. Replace mode removes books deleted in Readwise or moved to the `deleted` shelf.
 
 - **Matching a highlighted book to a tracker book** (`matchBooks`): by ASIN, then by normalised title plus the first author's surname, then by title alone when only one tracker book has that title. Normalisation drops subtitles, punctuation and leading articles, and decodes HTML entities. On ties a finished book wins, and each tracker book takes at most one highlights book. On 2026-11-21, 373 of 379 highlighted books matched. The remaining 6 got `h…` rows with no shelf: 4 aren't in the tracker; Ullrich's *Hitler* has highlights for both volumes but only one tracker entry; and Readwise's own tutorial book.
 - **Dates:** `Started` and `Finished` are dates without a time. Readwise stores them as local midnight in UTC, 16:00Z for Singapore (Goodreads imports use 00:00Z), so they are converted to the date in `READER_TIME_ZONE` (`Asia/Singapore`). Change that constant if the reader moves.
@@ -27,6 +27,30 @@ One capability, `readwiseBooksSync`: `replace` mode, every `6h`. Each call refet
 - **Select fallbacks:** `Origin` and `Source` only accept the values seen on 2026-11-21. Anything new is written as `other`; add it to `ORIGINS` or `SOURCES` to give it its own option.
 - **`Tags`** is comma-joined rich text, not a multi-select, because Readwise tags are free-form and a multi-select needs every option declared in the schema.
 - **Read-only columns:** every declared property is read-only in Notion. Add human-owned columns to the data source by hand and list them here.
+
+## Genres and goals
+
+Both exist for the reading tracker block below.
+
+- **`Genre`** (on Readwise Library) is one of eight genres, or blank for unclassified. Readwise has no genre field. Two sources, in this order:
+  1. `src/book-genres.ts`, books sorted by hand. It is a **copy** of `supabase/functions/_shared/book-genres.ts` in `denchiuten/reader-rhizome`, the reading page's repo. Correct a genre there, copy the file here, redeploy.
+  2. The label that page's backend serves (`src/genre-labels.ts`), which AI assigns once a day. The request needs only the publishable key that page ships to browsers.
+- **A failed label request never fails the sync.** It logs `Genre labels unavailable` and leaves `Genre` out of the upsert for books that aren't hand-sorted. **Unverified:** whether an omitted property keeps its old value or is cleared. If genres vanish after such a run, that is why, and the next good run refills them.
+- **Reading Goals** (`readingGoals`, `readingGoalsSync`, daily) has one row per year with a goal in Readwise (`GET /books/api/v1/stats/summary?period=year&year=…`, `target_books_read`). 2026 is the first year with one, so earlier years aren't requested.
+
+## Reading tracker block (`readingTracker`)
+
+A custom block in `blocks/reading-tracker/` (general guide: [`docs/custom-blocks.md`](../../docs/custom-blocks.md)): the Books tab of the reading page at https://reading.chiuten.co, without its highlight graph. Bind **Books** to Readwise Library and **Goals** to Reading Goals. Goals is optional: without it the goal bar is left out.
+
+- **Shows** finished books that have a finish date, and books being read. Private books are left out. One query holds at most 999 finished books (510 in December 2026); past that the footer says the oldest are missing.
+- **Ported from `denchiuten/reader-rhizome`.** `src/components`, `src/lib` and `block.css` keep that repo's file names and formatting so a change there can be carried over by diffing. What differs on purpose:
+  - `components/ui/dialog.tsx` and `ClimbYear.tsx`, because nothing in a block can fill the screen (see "Dialogs and full-screen views" in the guide).
+  - `lib/reading.ts` reads dates and genres as the worker wrote them.
+  - Details open the book's Notion page instead of the highlight graph, and reviews render as plain text.
+- **Covers** are each page's cover, loaded from Bookwise, its CloudFront host and two Amazon hosts under `network.fetch` grants. A workspace owner approves those once. Until then, books show the placeholder.
+- **Look:** its own night-blue theme with bundled fonts, the same in light and dark Notion.
+- `npm test` covers row mapping, genres and dialog placement. `?mock` renders invented books (`npm run dev:block`, then `/?mock`). **This repo is public: never commit real reading data**, including in the dev shell's `data/` folder.
+- The worker moved to TypeScript 6 and ES2022 with the block, for the reason given in `partnerstack-sync/CLAUDE.md`.
 
 ## Relation to Readwise Highlights
 

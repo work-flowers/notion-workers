@@ -4,7 +4,10 @@
 	"private": true,
 	"scripts": {
 		"build": "tsc",
-		"check": "tsc --noEmit"
+		"check": "tsc --noEmit && tsc -p blocks/reading-tracker/tsconfig.json --noEmit",
+		"test": "tsx --test test/*.test.ts",
+		"build:block": "vite build --config blocks/reading-tracker/vite.config.mts",
+		"dev:block": "vite --config blocks/reading-tracker/vite.config.mts"
 	},
 	"engines": {
 		"node": ">=22.0.0",
@@ -12,11 +15,33 @@
 	},
 	"devDependencies": {
 		"@types/node": "^22.9.0",
+		"@types/react": "^19.2.17",
+		"@types/react-dom": "^19.2.3",
+		"@vitejs/plugin-react": "6.1.1",
+		"autoprefixer": "^10.4.21",
+		"tailwindcss": "^3.4.17",
+		"tailwindcss-animate": "^1.0.7",
 		"tsx": "^4.20.6",
-		"typescript": "^5.8.0"
+		"typescript": "^6.0.3",
+		"vite": "8.3.1"
 	},
 	"dependencies": {
+		"@fontsource/barlow-semi-condensed": "^5.3.1",
+		"@fontsource/gloock": "^5.3.1",
+		"@notionhq/custom-blocks": "0.8.0",
 		"@notionhq/workers": "0.9.14",
-		"@work-flowers/notion-worker-shared": "*"
+		"@radix-ui/react-dialog": "^1.1.14",
+		"@radix-ui/react-popover": "^1.1.14",
+		"@radix-ui/react-progress": "^1.1.7",
+		"@radix-ui/react-select": "^2.2.5",
+		"@radix-ui/react-slot": "^1.2.3",
+		"@radix-ui/react-tabs": "^1.1.12",
+		"@work-flowers/notion-worker-shared": "*",
+		"class-variance-authority": "^0.7.1",
+		"clsx": "^2.1.1",
+		"lucide-react": "^0.462.0",
+		"react": "^19.2.8",
+		"react-dom": "^19.2.8",
+		"tailwind-merge": "^2.6.0"
 	}
 }
