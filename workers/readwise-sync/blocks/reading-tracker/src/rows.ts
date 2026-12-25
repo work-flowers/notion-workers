@@ -26,11 +26,9 @@ const number = (v: Value) => (typeof v?.number === "number" ? v.number : null)
 const option = (v: Value) => (v?.select as { name?: string } | null | undefined)?.name ?? null
 const date = (v: Value) => (v?.date as { start?: string } | null | undefined)?.start?.slice(0, 10) ?? null
 
-/** Bookwise serves full-size covers unless asked for a width; the largest one drawn here is 192 px wide. */
+/** The page cover, which the worker writes as a direct image address: a block can't follow a redirect to another host. */
 export function coverUrl(cover: unknown): string | null {
-	const url = (cover as { external?: { url?: string } } | null)?.external?.url
-	if (!url) return null
-	return url.startsWith("https://bookwise.com/") && !url.includes("?") ? `${url}?w=320` : url
+	return (cover as { external?: { url?: string } } | null)?.external?.url ?? null
 }
 
 /** Null for a row that isn't a book to show: private, or not a tracker book. */

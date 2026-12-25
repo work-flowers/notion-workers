@@ -2,15 +2,16 @@ import { useCallback, type ComponentPropsWithoutRef } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
-import { placeNear } from "@/lib/place";
+import { onScreen, placeNear } from "@/lib/place";
 import { cn } from "@/lib/utils";
 
 // Not the reading page's dialog. A block's iframe is as tall as its content, so the middle of its
-// viewport can be far off screen. This one opens level with whatever was just clicked. It is also
+// viewport can be far off screen. This one opens level with whatever was just clicked, moved so that
+// it is on screen from its top. It is also
 // non-modal, because Radix's modal scroll lock would stop the Notion page scrolling under the pointer.
 
 const GAP = 16;
-const TALLEST = 680;
+const TALLEST = 680, SHORTEST = 240;
 let lastY = 0;
 document.addEventListener("pointerdown", event => { lastY = event.pageY; }, true);
 document.addEventListener("keydown", event => {
@@ -24,9 +25,14 @@ const DialogTitle = DialogPrimitive.Title;
 function DialogContent({ className, children, ...props }: ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) {
   const place = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
-    const room = document.getElementById("root")!.offsetHeight;
-    el.style.maxHeight = `${Math.min(TALLEST, room - GAP * 2)}px`;
-    el.style.top = `${placeNear(lastY, el.offsetHeight, room, GAP)}px`;
+    const root = document.getElementById("root")!;
+    const put = (from: number, to: number) => {
+      el.style.maxHeight = `${Math.min(TALLEST, Math.max(SHORTEST, to - from - GAP * 2))}px`;
+      const top = placeNear(lastY, el.offsetHeight, from, to, GAP);
+      el.style.top = `${Math.max(GAP, Math.min(top, root.offsetHeight - el.offsetHeight - GAP))}px`;
+    };
+    put(0, root.offsetHeight);
+    return onScreen(root, put);
   }, []);
   return (
     <DialogPrimitive.Portal>

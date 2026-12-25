@@ -2,6 +2,7 @@ import { Worker } from "@notionhq/workers";
 import * as Builder from "@notionhq/workers/builder";
 import * as Schema from "@notionhq/workers/schema";
 import type { Genre } from "./book-genres.js";
+import { directCovers } from "./covers.js";
 import { bookGenre, fetchGenreLabels, type GenreLabels } from "./genre-labels.js";
 import {
 	fetchGoal,
@@ -166,7 +167,12 @@ function coverAndIcon(url: string | null | undefined) {
 		: { icon: Builder.emojiIcon("📕") };
 }
 
-function trackerChange(b: TrackerBook, h: HighlightBook | undefined, labels: GenreLabels) {
+function trackerChange(
+	b: TrackerBook,
+	h: HighlightBook | undefined,
+	labels: GenreLabels,
+	cover: string | null | undefined,
+) {
 	const key = String(b.id);
 	const p = b.product;
 	const asin = h?.asin ?? p?.asin;
@@ -176,7 +182,7 @@ function trackerChange(b: TrackerBook, h: HighlightBook | undefined, labels: Gen
 	return {
 		type: "upsert" as const,
 		key,
-		...coverAndIcon(p?.cover_url ?? h?.cover_image_url),
+		...coverAndIcon(cover),
 		properties: {
 			Title: Builder.title(b.title || "Untitled"),
 			"Book ID": Builder.richText(key),
@@ -207,12 +213,12 @@ function trackerChange(b: TrackerBook, h: HighlightBook | undefined, labels: Gen
 	};
 }
 
-function highlightOnlyChange(h: HighlightBook) {
+function highlightOnlyChange(h: HighlightBook, cover: string | null | undefined) {
 	const key = `h${h.id}`;
 	return {
 		type: "upsert" as const,
 		key,
-		...coverAndIcon(h.cover_image_url),
+		...coverAndIcon(cover),
 		properties: {
 			Title: Builder.title(h.title || "Untitled"),
 			"Book ID": Builder.richText(key),
@@ -224,7 +230,7 @@ function highlightOnlyChange(h: HighlightBook) {
 	};
 }
 
-async function buildChanges() {
+async function buildChanges(offset: number) {
 	const [tracker, highlights, labels] = await Promise.all([
 		fetchTrackerBooks(),
 		fetchHighlightBooks(),
@@ -234,10 +240,29 @@ async function buildChanges() {
 		.filter((b) => b.status !== "deleted")
 		.sort((a, b) => a.id - b.id);
 	const { byTrackerId, unmatched } = matchBooks(live, highlights);
-	return [
-		...live.map((b) => trackerChange(b, byTrackerId.get(b.id), labels)),
-		...unmatched.sort((a, b) => a.id - b.id).map(highlightOnlyChange),
+	type Cover = string | null | undefined;
+	const rows = [
+		...live.map((b) => {
+			const h = byTrackerId.get(b.id);
+			return {
+				cover: b.product?.cover_url ?? h?.cover_image_url,
+				change: (cover: Cover) => trackerChange(b, h, labels, cover),
+			};
+		}),
+		...unmatched
+			.sort((a, b) => a.id - b.id)
+			.map((h) => ({
+				cover: h.cover_image_url,
+				change: (cover: Cover) => highlightOnlyChange(h, cover),
+			})),
 	];
+	// Only this call's rows: each cover costs a request.
+	const batch = rows.slice(offset, offset + CHUNK);
+	const direct = await directCovers(batch.map((r) => r.cover));
+	return {
+		changes: batch.map((r) => r.change(r.cover && direct.get(r.cover))),
+		total: rows.length,
+	};
 }
 
 // Notion API allows ~3 requests/second per integration.
@@ -272,12 +297,12 @@ worker.sync("readwiseBooksSync", {
 			};
 		}
 		const offset = state?.offset ?? 0;
-		const all = await buildChanges();
+		const { changes, total } = await buildChanges(offset);
 		const next = offset + CHUNK;
 		return {
-			changes: all.slice(offset, next),
+			changes,
 			hasMore: true,
-			nextState: next < all.length ? { offset: next } : { relink: true },
+			nextState: next < total ? { offset: next } : { relink: true },
 		};
 	},
 });
@@ -316,8 +341,10 @@ worker.customBlock("readingTracker", {
 	version: 1,
 	grants: [
 		{ action: "page.read", resource: "data_sources" },
-		// Cover images. Bookwise redirects to its CloudFront host; the Amazon
-		// hosts serve the highlights covers of books Bookwise has none for.
+		// Cover images. Bookwise's come from its CloudFront host (see covers.ts;
+		// the bookwise.com grant only covers an address that couldn't be
+		// resolved). The Amazon hosts serve the highlights covers of books
+		// Bookwise has none for.
 		{ action: "network.fetch", resource: "https://bookwise.com" },
 		{ action: "network.fetch", resource: "https://dfzgmkfntut7m.cloudfront.net" },
 		{ action: "network.fetch", resource: "https://m.media-amazon.com" },

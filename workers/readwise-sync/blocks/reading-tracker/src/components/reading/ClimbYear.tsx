@@ -107,7 +107,7 @@ export function ClimbYear({ books, year, onClose }: { books: ReadingBook[]; year
         <Sky month={month} className="h-full [&>div]:h-full">
           <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 h-full w-full" />
           <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-background via-background/70 to-transparent" />
-          <div className="absolute inset-x-0 top-0 mx-auto flex max-w-6xl items-start justify-between p-5 sm:px-8 lg:pt-10">
+          <div className="absolute inset-x-0 top-0 mx-auto flex max-w-6xl items-start justify-between p-5 pt-12 sm:px-8">
             <div className={hidden}>
               <p className="font-display text-[5.5rem] leading-[.8] lg:text-[9rem]"><span className="sr-only">Book </span>{shown + 1}</p>
               <p className="mt-3 text-lg font-semibold">{MONTHS[month - 1]}</p>

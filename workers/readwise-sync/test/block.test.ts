@@ -40,10 +40,8 @@ test("an unknown or missing genre is unclassified", () => {
 	assert.equal(toBook(row({ genre: { type: "select", select: { name: "Cookery" } } }), "finished")?.genre, null)
 })
 
-test("only Bookwise covers are asked for a smaller width", () => {
-	const cover = (url: string) => ({ type: "external", external: { url } })
-	assert.equal(coverUrl(cover("https://bookwise.com/product/cover/1/x")), "https://bookwise.com/product/cover/1/x?w=320")
-	assert.equal(coverUrl(cover("https://m.media-amazon.com/a.jpg")), "https://m.media-amazon.com/a.jpg")
+test("a cover is the page cover's address", () => {
+	assert.equal(coverUrl({ type: "external", external: { url: "https://m.media-amazon.com/a.jpg" } }), "https://m.media-amazon.com/a.jpg")
 	assert.equal(coverUrl(null), null)
 })
 
@@ -53,11 +51,12 @@ test("goals are keyed by year, skipping blank rows", () => {
 	assert.deepEqual([...toGoals([goal("2026", 100), goal("2027", null), goal("", 5)])], [[2026, 100]])
 })
 
-test("the details panel stays inside the block", () => {
-	assert.equal(placeNear(1000, 600, 2000, 16), 700)
-	assert.equal(placeNear(10, 600, 2000, 16), 16)
-	assert.equal(placeNear(1990, 600, 2000, 16), 1384)
-	assert.equal(placeNear(300, 600, 500, 16), 16)
+test("the details panel stays on screen, from its top", () => {
+	assert.equal(placeNear(1000, 600, 0, 2000, 16), 700)
+	assert.equal(placeNear(10, 600, 0, 2000, 16), 16)
+	assert.equal(placeNear(1990, 600, 0, 2000, 16), 1384)
+	assert.equal(placeNear(1000, 600, 900, 1700, 16), 916)
+	assert.equal(placeNear(1000, 600, 900, 1300, 16), 916)
 })
 
 test("the block and the worker list the same genres", () => {
