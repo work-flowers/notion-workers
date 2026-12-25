@@ -425,8 +425,10 @@ the build's CSS/JS sizes with a local `build:block` to confirm a file shipped
 (found on `resource-schedule`, 2026-11-18).
 
 **No network access without a grant.** Declare each origin as
-`{ action: "network.fetch", resource: "https://…" }`, redirect targets included;
-it covers `fetch` and images alike (`readwise-sync` loads book covers this way).
+`{ action: "network.fetch", resource: "https://…" }`; it covers `fetch` and images
+alike. **A redirect to another host fails even when both hosts are granted**
+(`ERR_UNSAFE_REDIRECT`), so give the block the final address: `readwise-sync` resolves
+book covers in the worker (`src/covers.ts`). (Seen in Notion, 2026-12-25.)
 Without one, CDN assets fail silently — a Google-Fonts `@import` in a stylesheet just doesn't
 load. Bundle fonts instead (`@fontsource/*`) so they're same-origin assets. The
 Vite plugin also forces `base: "./"`, since blocks are served from a
@@ -440,7 +442,11 @@ dialogs all land in the wrong place, often off screen. From `readwise-sync`'s
 `reading-tracker` block:
 
 - **Open a dialog level with the click**, absolutely positioned and clamped to the
-  block (`lib/place.ts`, `components/ui/dialog.tsx`).
+  part of the block on screen. An `IntersectionObserver` on the root element reports
+  that part, even though the frame can't read its host's scroll position
+  (`lib/place.ts`, `components/ui/dialog.tsx`).
+- **Leave the top 3rem or so free of controls**: on hover, Notion's own toolbar covers
+  the block's top right corner.
 - **Make Radix dialogs non-modal** (`modal={false}`). The modal scroll lock swallows
   wheel events, so the Notion page won't scroll while the pointer is over the block.
 - **Focus with `preventScroll: true`**, or opening something scrolls the page.

@@ -13,7 +13,7 @@ Highlights themselves are not synced, only per-book metadata and the highlight c
 - Data source: `41f91b07-11ac-81d1-9128-000b796f69f2` (query with `POST /v1/data_sources/{id}/query`)
 - Primary key: `Book ID`. For tracker books it is the tracker book id. A highlighted book with no tracker entry is keyed `h<highlights id>`. The key is byte-identical to the change `key`.
 - `Readwise ID` is the highlights (v2) book id. It was the primary key until 2026-11-21, when the database switched to the tracker; the switch replaced every row once. Rows without it have no highlights.
-- Each page gets the cover as both page cover and icon: the tracker's catalogue cover, else the highlights cover, else 📕.
+- Each page gets the cover as both page cover and icon: the tracker's catalogue cover, else the highlights cover, else 📕. Bookwise's cover addresses redirect to its CDN, so the sync writes the address at the end of the redirect (`src/covers.ts`, one request per cover, 640 px wide): a custom block can't follow a redirect to another host. If one can't be resolved, that page keeps the Bookwise address until the next run, and the block shows a placeholder for it.
 
 ## Sync
 
