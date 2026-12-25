@@ -157,3 +157,12 @@ export function matchBooks(
 	}
 	return { byTrackerId, unmatched };
 }
+
+/** The reading goal set in Readwise for a year, or null when none was set. */
+export async function fetchGoal(year: number): Promise<number | null> {
+	const url = `https://readwise.io/books/api/v1/stats/summary?period=year&year=${year}`;
+	const res = await fetch(url, { headers: { Authorization: `Token ${token()}` } });
+	if (!res.ok) throw new Error(`Readwise ${url} failed: ${res.status} ${await res.text()}`);
+	const summary = (await res.json()) as { target_books_read?: number | null };
+	return summary.target_books_read || null;
+}

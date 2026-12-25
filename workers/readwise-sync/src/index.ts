@@ -1,7 +1,10 @@
 import { Worker } from "@notionhq/workers";
 import * as Builder from "@notionhq/workers/builder";
 import * as Schema from "@notionhq/workers/schema";
+import type { Genre } from "./book-genres.js";
+import { bookGenre, fetchGenreLabels, type GenreLabels } from "./genre-labels.js";
 import {
+	fetchGoal,
 	fetchHighlightBooks,
 	fetchTrackerBooks,
 	type HighlightBook,
@@ -33,6 +36,19 @@ const SHELF_COLORS = {
 	Finished: "green",
 	"Did Not Finish": "red",
 } as const;
+
+// The reading page's eight genres (src/book-genres.ts), in its order. The block
+// draws its own colours; these are only the select chips in Notion.
+const GENRE_COLORS = {
+	"Sci-fi & fantasy": "purple",
+	"Business & economics": "yellow",
+	"Tech & AI": "blue",
+	"Fiction & poetry": "orange",
+	"Memoir & biography": "green",
+	"Mind & science": "pink",
+	"History & politics": "red",
+	"Culture & essays": "gray",
+} as const satisfies Record<Genre, string>;
 
 // Closest built-in display format to ISO 8601: Notion date columns have no
 // YYYY-MM-DD option. Every date is written as a calendar date with no time.
@@ -80,6 +96,9 @@ const books = worker.database("readwiseBooks", {
 			Review: Schema.richText(),
 			Progress: Schema.number("percent"),
 			Pages: Schema.number(),
+			Genre: Schema.select(
+				Object.entries(GENRE_COLORS).map(([name, color]) => ({ name, color })),
+			),
 			Published: Schema.date(DATE_FORMAT),
 			ISBN: Schema.richText(),
 			ASIN: Schema.richText(),
@@ -96,6 +115,19 @@ const books = worker.database("readwiseBooks", {
 			"Document Note": Schema.richText(),
 			"Readwise URL": Schema.url(),
 			"Source URL": Schema.url(),
+		},
+	},
+});
+
+// One row per year that has a reading goal in Readwise.
+const goals = worker.database("readingGoals", {
+	type: "managed",
+	initialTitle: "Reading Goals",
+	primaryKeyProperty: "Year",
+	schema: {
+		properties: {
+			Year: Schema.title(),
+			Goal: Schema.number(),
 		},
 	},
 });
@@ -134,12 +166,13 @@ function coverAndIcon(url: string | null | undefined) {
 		: { icon: Builder.emojiIcon("📕") };
 }
 
-function trackerChange(b: TrackerBook, h: HighlightBook | undefined) {
+function trackerChange(b: TrackerBook, h: HighlightBook | undefined, labels: GenreLabels) {
 	const key = String(b.id);
 	const p = b.product;
 	const asin = h?.asin ?? p?.asin;
 	const pages = p?.page_count ?? b.manual_total_pages;
 	const updated = b.updated ?? h?.updated;
+	const genre = bookGenre(b.id, labels);
 	return {
 		type: "upsert" as const,
 		key,
@@ -161,6 +194,7 @@ function trackerChange(b: TrackerBook, h: HighlightBook | undefined) {
 				? { Progress: Builder.number(Math.round(b.progress * 100) / 100) }
 				: {}),
 			...(pages != null ? { Pages: Builder.number(pages) } : {}),
+			...(genre ? { Genre: Builder.select(genre) } : {}),
 			...(p?.publishing_date ? { Published: Builder.date(p.publishing_date) } : {}),
 			ISBN: Builder.richText(p?.isbn ?? ""),
 			ASIN: Builder.richText(asin ?? ""),
@@ -191,16 +225,17 @@ function highlightOnlyChange(h: HighlightBook) {
 }
 
 async function buildChanges() {
-	const [tracker, highlights] = await Promise.all([
+	const [tracker, highlights, labels] = await Promise.all([
 		fetchTrackerBooks(),
 		fetchHighlightBooks(),
+		fetchGenreLabels(new Date().getUTCFullYear()),
 	]);
 	const live = tracker
 		.filter((b) => b.status !== "deleted")
 		.sort((a, b) => a.id - b.id);
 	const { byTrackerId, unmatched } = matchBooks(live, highlights);
 	return [
-		...live.map((b) => trackerChange(b, byTrackerId.get(b.id))),
+		...live.map((b) => trackerChange(b, byTrackerId.get(b.id), labels)),
 		...unmatched.sort((a, b) => a.id - b.id).map(highlightOnlyChange),
 	];
 }
@@ -213,7 +248,8 @@ const notionApi = worker.pacer("notionApi", {
 
 const CHUNK = 250;
 
-// Replace mode. Every call refetches both Readwise lists (3 requests) and
+// Replace mode. Every call refetches both Readwise lists (3 requests)
+// and the genre labels (1 request), and
 // returns the next CHUNK of changes, in a stable order, so no call carries
 // the whole library in its state. Books missing from the cycle (deleted in
 // Readwise, or moved to the "deleted" shelf) are removed at the end.
@@ -243,5 +279,81 @@ worker.sync("readwiseBooksSync", {
 			hasMore: true,
 			nextState: next < all.length ? { offset: next } : { relink: true },
 		};
+	},
+});
+
+// Readwise only holds goals from here on: 2025 and earlier were checked and
+// have none.
+const FIRST_GOAL_YEAR = 2026;
+
+worker.sync("readingGoalsSync", {
+	database: goals,
+	mode: "replace",
+	schedule: "1d",
+	execute: async () => {
+		const changes = [];
+		const thisYear = Number(localDate.format(new Date()).slice(0, 4));
+		for (let year = FIRST_GOAL_YEAR; year <= thisYear; year++) {
+			const goal = await fetchGoal(year);
+			if (goal === null) continue;
+			const key = String(year);
+			changes.push({
+				type: "upsert" as const,
+				key,
+				properties: { Year: Builder.title(key), Goal: Builder.number(goal) },
+			});
+		}
+		return { changes, hasMore: false };
+	},
+});
+
+// The Books tab of the reading page (https://reading.chiuten.co) as a custom
+// block. See blocks/reading-tracker and this worker's CLAUDE.md.
+worker.customBlock("readingTracker", {
+	path: "./blocks/reading-tracker",
+	command: "npx vite build",
+	output: "dist",
+	version: 1,
+	grants: [
+		{ action: "page.read", resource: "data_sources" },
+		// Cover images. Bookwise redirects to its CloudFront host; the Amazon
+		// hosts serve the highlights covers of books Bookwise has none for.
+		{ action: "network.fetch", resource: "https://bookwise.com" },
+		{ action: "network.fetch", resource: "https://dfzgmkfntut7m.cloudfront.net" },
+		{ action: "network.fetch", resource: "https://m.media-amazon.com" },
+		{ action: "network.fetch", resource: "https://images-na.ssl-images-amazon.com" },
+	],
+	dataSources: {
+		books: {
+			name: "Books",
+			description: "Readwise Library, kept by this worker. One row per book.",
+			icon: { type: "emoji", emoji: "📚" },
+			properties: {
+				title: { name: "Title", description: "Book title.", type: "title" },
+				bookId: { name: "Book ID", description: "Readwise tracker id.", type: "rich_text" },
+				author: { name: "Author", description: "Author.", type: "rich_text" },
+				shelf: {
+					name: "Shelf",
+					description: "Only Finished and Currently Reading are shown.",
+					type: "select",
+				},
+				finished: { name: "Finished", description: "Date the book was finished.", type: "date" },
+				rating: { name: "Rating", description: "Out of 5, quarters allowed.", type: "number" },
+				review: { name: "Review", description: "Shown in a book's details.", type: "rich_text" },
+				progress: { name: "Progress", description: "For books being read.", type: "number" },
+				pages: { name: "Pages", description: "Page count.", type: "number" },
+				genre: { name: "Genre", description: "One of the eight genres.", type: "select" },
+				private: { name: "Private", description: "Ticked books are left out.", type: "checkbox" },
+			},
+		},
+		goals: {
+			name: "Goals",
+			description: "Reading Goals, kept by this worker. One row per year with a goal.",
+			icon: { type: "emoji", emoji: "🎯" },
+			properties: {
+				year: { name: "Year", description: "Four-digit year.", type: "title" },
+				goal: { name: "Goal", description: "Books to finish that year.", type: "number" },
+			},
+		},
 	},
 });

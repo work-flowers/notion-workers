@@ -98,6 +98,20 @@
 				"--strictPort"
 			],
 			"port": 5181
+		},
+		{
+			"name": "reading-tracker",
+			"runtimeExecutable": "npm",
+			"runtimeArgs": [
+				"run",
+				"dev:block",
+				"--workspace=notion-worker-readwise-sync",
+				"--",
+				"--port",
+				"5182",
+				"--strictPort"
+			],
+			"port": 5182
 		}
 	]
 }

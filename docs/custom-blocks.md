@@ -424,11 +424,37 @@ switches to a filesystem walk that still honours `.gitignore` files. Compare
 the build's CSS/JS sizes with a local `build:block` to confirm a file shipped
 (found on `resource-schedule`, 2026-11-18).
 
-**No direct network access either.** Cross-origin work goes through the host. So
-CDN assets fail silently — a Google-Fonts `@import` in a stylesheet just doesn't
+**No network access without a grant.** Declare each origin as
+`{ action: "network.fetch", resource: "https://…" }`, redirect targets included;
+it covers `fetch` and images alike (`readwise-sync` loads book covers this way).
+Without one, CDN assets fail silently — a Google-Fonts `@import` in a stylesheet just doesn't
 load. Bundle fonts instead (`@fontsource/*`) so they're same-origin assets. The
 Vite plugin also forces `base: "./"`, since blocks are served from a
 content-addressed path.
+
+## Dialogs and full-screen views
+
+The iframe is as tall as its content, so its viewport is the whole block rather
+than what the reader can see. `position: fixed; inset: 0`, `100vh` and centred
+dialogs all land in the wrong place, often off screen. From `readwise-sync`'s
+`reading-tracker` block:
+
+- **Open a dialog level with the click**, absolutely positioned and clamped to the
+  block (`lib/place.ts`, `components/ui/dialog.tsx`).
+- **Make Radix dialogs non-modal** (`modal={false}`). The modal scroll lock swallows
+  wheel events, so the Notion page won't scroll while the pointer is over the block.
+- **Focus with `preventScroll: true`**, or opening something scrolls the page.
+- **Give a full-screen view a fixed pixel height** and swap it in for the block's
+  content instead of overlaying it.
+
+## The dev shell (`ntn workers customblocks dev`)
+
+It runs a block against the SDK's bridge with sample rows, no Notion login needed.
+On a **CommonJS** worker it fails with `exposed no usable manifest` (ntn 0.23.38):
+set `"type": "module"` in `package.json` while it runs, then put it back. It writes
+`data/` and `.dev-shell/` into the worker. Neither is ignored by git, so delete them
+before committing. Select options must be listed in the sample file's `schema`, or
+filters on them error.
 
 ## Theming
 
