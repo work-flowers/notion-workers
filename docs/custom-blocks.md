@@ -454,8 +454,10 @@ dialogs all land in the wrong place, often off screen. From `readwise-sync`'s
 - **Make Radix dialogs non-modal** (`modal={false}`). The modal scroll lock swallows
   wheel events, so the Notion page won't scroll while the pointer is over the block.
 - **Focus with `preventScroll: true`**, or opening something scrolls the page.
-- **Give a full-screen view a fixed pixel height** and swap it in for the block's
-  content instead of overlaying it.
+- **Swap a full-screen view in for the block's content** instead of overlaying it, and
+  give it a pixel height. To fill the window, measure the part of the block on screen
+  at the click (`onScreen`), while the block is still taller than the window: the frame
+  can't see more than its own height afterwards (`ClimbYear.tsx`).
 
 ## The dev shell (`ntn workers customblocks dev`)
 
