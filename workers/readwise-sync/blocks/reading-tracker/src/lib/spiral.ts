@@ -9,8 +9,6 @@ import type { ReadingBook } from '@/types/reading';
 export const STEP = 0.36;
 const RADIUS = 4.3, COVER_WIDTH = 1.5, COVER_HEIGHT = 2.25;
 const UNKNOWN_PAGES = 220, GOAL_PAGES = 300, THINNEST = 0.1;
-/** The space a full turn takes up across, in the same units as `scale`. */
-export const SPAN = 11.6;
 
 export interface Slab {
   thick: number; y: number; angle: number; tilt: number; color: string;
