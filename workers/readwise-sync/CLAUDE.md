@@ -76,7 +76,8 @@ A custom block in `blocks/reading-tracker/` (general guide: [`docs/custom-blocks
 
 - `READWISE_API_TOKEN`: env var on the worker. Source: 1Password **chiuts** (personal) account, item `readwise-api`, field `credential`.
 - `NOTION_API_TOKEN`: env var on the worker, used only by the relink step. Its value is the PAT below rather than the shared `notion-worker-automations` integration, because this one already has access to both databases (the parent page *Dennis' Reading* is shared with it).
-- 1Password **work-flowers** account, item `notion-pat-dennis-readwise-library` (bot `dennis-readwise-library`): a work.flowers PAT with both Workers and public-API access. Besides the env var, it is used to deploy and to read rows back without touching the global `ntn` login:
+- 1Password **work-flowers** account, item `notion-pat-dennis-readwise-library` (bot `dennis-readwise-library`): a work.flowers PAT with both Workers and public-API access. Besides the env var, it is the fallback for deploys (below) and for reading rows back.
+- **Deploy with the saved `ntn` login:** `./scripts/deploy.sh readwise-sync`, which stops if that login is on another workspace. A routine deploy leaves the worker's env vars alone and needs nothing from 1Password. Each `op read` asks for an approval, so use the PAT only when the saved login doesn't work or is on a client's workspace, and run it all as one script:
 
   ```shell
   export NOTION_API_TOKEN=$(op read "op://Employee/notion-pat-dennis-readwise-library/credential" --account work-flowers.1password.com)
