@@ -4,7 +4,8 @@ import { Sky } from '@/components/Sky';
 import { BookCover } from '@/components/reading/BookCover';
 import { BookDetails } from '@/components/reading/BookDetails';
 import { Stars } from '@/components/reading/Stars';
-import { finishDate, finishLabel, MONTHS, runningPages } from '@/lib/reading';
+import { genreColor } from '@/lib/genre-colors';
+import { finishDate, finishLabel, genreOf, MONTHS, runningPages } from '@/lib/reading';
 import { climbView } from '@/lib/climb';
 import { drawSpiral, fitCanvas, prefersReducedMotion, stackBooks, STEP, type Slab } from '@/lib/spiral';
 import type { ReadingBook } from '@/types/reading';
@@ -14,25 +15,42 @@ const PER_BOOK = 90, PULL_BACK = 700;
 const PER_PAGE = 0.0014;
 /** The least height the climb gets, when little of the block is on screen. */
 const SHORTEST = 600;
-/** Covers are fetched only for the books in view, plus a few ahead. */
-const COVERS_BELOW = 20, COVERS_AHEAD = 6;
+/** Covers are fetched for the whole stack so far, all of which is in view, plus a few ahead. */
+const COVERS_AHEAD = 6;
 /** A device that needs longer than this per frame gets a coarser picture while it moves. */
 const SLOW_FRAME_MS = 24, SLOW_FRAMES = 5;
 
-/** Keeps a small copy of the cover, so drawing it many times a second stays cheap. */
+/** A small picture to use as a cover, so drawing it many times a second stays cheap. */
+function smallCover(draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void) {
+  const copy = document.createElement('canvas');
+  copy.width = 160; copy.height = 240;
+  const ctx = copy.getContext('2d');
+  if (ctx) draw(ctx, copy.width, copy.height);
+  return copy;
+}
+
+/** The front of a book with no cover: its title on its genre's colour. */
+const titleCover = (book: ReadingBook) => smallCover((ctx, width, height) => {
+  const { fill, text } = genreColor(genreOf(book));
+  ctx.fillStyle = fill; ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = text; ctx.font = '26px Gloock, Georgia, serif';
+  const lines: string[] = [];
+  for (const word of book.title.split(/\s+/)) {
+    const longer = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+    if (lines.length && ctx.measureText(longer).width <= width - 24) lines[lines.length - 1] = longer; else lines.push(word);
+  }
+  lines.slice(0, 7).forEach((line, i) => ctx.fillText(line, 12, 38 + i * 30, width - 24));
+});
+
 function loadCover(slab: Slab, book: ReadingBook, onReady: () => void) {
   if (slab.image !== undefined) return;
   slab.image = null;
-  if (!book.cover) return;
+  const show = (image: HTMLCanvasElement) => { slab.image = image; onReady(); };
+  if (!book.cover) { show(titleCover(book)); return; }
   const image = new Image();
   image.decoding = 'async';
-  image.onload = () => {
-    const copy = document.createElement('canvas');
-    copy.width = 160; copy.height = 240;
-    copy.getContext('2d')?.drawImage(image, 0, 0, copy.width, copy.height);
-    slab.image = copy;
-    onReady();
-  };
+  image.onload = () => show(smallCover((ctx, width, height) => ctx.drawImage(image, 0, 0, width, height)));
+  image.onerror = () => show(titleCover(book));
   image.src = book.cover;
 }
 
@@ -73,7 +91,7 @@ export function ClimbYear({ books, year, room, onClose }: { books: ReadingBook[]
       stale = false; sharp = !moving || slow < SLOW_FRAMES;
       const top = Math.round(at), below = Math.floor(at), share = back * back * (3 - 2 * back);
       setCurrent(top); setWhole(share > 0.5);
-      for (let i = Math.max(0, top - COVERS_BELOW); i <= Math.min(last, top + COVERS_AHEAD); i++) loadCover(slabs[i], books[i], refresh);
+      for (let i = Math.min(last, top + COVERS_AHEAD); i >= 0; i--) loadCover(slabs[i], books[i], refresh);
       const { ratio, width, height } = fitCanvas(el, sharp ? 2 : 1);
       const next = slabs[Math.min(last, below + 1)], tall = slabs[below].y + slabs[below].thick + (at - below) * next.thick;
       const view = climbView(width, height, tall, cover.current!.getBoundingClientRect().right - el.getBoundingClientRect().left, share);
