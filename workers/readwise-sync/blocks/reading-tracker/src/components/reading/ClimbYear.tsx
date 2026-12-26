@@ -5,7 +5,7 @@ import { BookCover } from '@/components/reading/BookCover';
 import { BookDetails } from '@/components/reading/BookDetails';
 import { Stars } from '@/components/reading/Stars';
 import { finishDate, finishLabel, MONTHS, runningPages } from '@/lib/reading';
-import { climbView, isWide } from '@/lib/climb';
+import { climbView } from '@/lib/climb';
 import { drawSpiral, fitCanvas, prefersReducedMotion, stackBooks, STEP, type Slab } from '@/lib/spiral';
 import type { ReadingBook } from '@/types/reading';
 
@@ -43,7 +43,7 @@ export function ClimbYear({ books, year, room, onClose }: { books: ReadingBook[]
   const pages = useMemo(() => runningPages(books), [books]);
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const count = useRef<HTMLDivElement>(null), cover = useRef<HTMLDivElement>(null);
+  const cover = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
   const [whole, setWhole] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
@@ -75,14 +75,8 @@ export function ClimbYear({ books, year, room, onClose }: { books: ReadingBook[]
       setCurrent(top); setWhole(share > 0.5);
       for (let i = Math.max(0, top - COVERS_BELOW); i <= Math.min(last, top + COVERS_AHEAD); i++) loadCover(slabs[i], books[i], refresh);
       const { ratio, width, height } = fitCanvas(el, sharp ? 2 : 1);
-      // The cover makes way for the stack: beside the number, or smaller and under it where the block is narrow.
-      const number = count.current!.getBoundingClientRect(), box = el.getBoundingClientRect(), art = cover.current!;
-      const beside = isWide(width), small = beside ? 1 : 0.62, foot = art.offsetTop + art.offsetHeight;
-      const left = number.left - box.left + (beside ? number.width + 28 : 0), under = beside ? art.offsetTop : number.bottom - box.top + 20;
       const next = slabs[Math.min(last, below + 1)], tall = slabs[below].y + slabs[below].thick + (at - below) * next.thick;
-      const { away, ...view } = climbView(width, height, tall, foot, Math.max(number.right - box.left, left + art.offsetWidth * small), share);
-      art.style.translate = `${Math.min(0, left - art.offsetLeft) * away}px ${(under - art.offsetTop) * away}px`;
-      art.style.scale = `${1 - (1 - small) * away}`;
+      const view = climbView(width, height, tall, cover.current!.getBoundingClientRect().right - el.getBoundingClientRect().left, share);
       drawSpiral(ctx, slabs.slice(0, top + 1), { yaw: Math.PI / 2 - at * STEP + 0.42, ...view }, ratio);
     };
     raf = requestAnimationFrame(frame);
@@ -109,14 +103,15 @@ export function ClimbYear({ books, year, room, onClose }: { books: ReadingBook[]
           <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 h-full w-full" />
           <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-background via-background/70 to-transparent" />
           <div className="absolute inset-x-0 top-0 mx-auto flex max-w-6xl items-start justify-between p-5 pt-12 sm:px-8">
-            <div ref={count} className={hidden}>
+            <div className={hidden}>
               <p className="font-display text-[5.5rem] leading-[.8] lg:text-[9rem]"><span className="sr-only">Book </span>{shown + 1}</p>
               <p className="mt-3 text-lg font-semibold">{MONTHS[month - 1]}</p>
               <p>{pages[shown].toLocaleString()} pages</p>
             </div>
             <button type="button" onClick={onClose} aria-label="Close" className="z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-background/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X className="h-5 w-5" /></button>
           </div>
-          <div ref={cover} aria-hidden="true" className={`${hidden} absolute left-[47%] top-[10%] w-36 origin-top-left transition-opacity sm:w-40 lg:left-[34%] lg:top-[14%] lg:w-48`}><BookCover key={book.id} book={book} /></div>
+          {/* A fixed place, clear of a three-digit number, whatever the current one is. */}
+          <div aria-hidden="true" className={`${hidden} pointer-events-none absolute inset-x-0 top-0 mx-auto max-w-6xl transition-opacity`}><div ref={cover} className="absolute left-5 top-[12.75rem] w-28 sm:left-8 lg:left-[17rem] lg:top-24 lg:w-48"><BookCover key={book.id} book={book} steady /></div></div>
           <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-6xl items-end justify-between gap-4 p-5 pb-8 sm:px-8">
             <div aria-live="polite" className="min-w-0">{whole ? <>
               <h2 className="font-display text-5xl leading-tight lg:text-7xl">{books.length} {books.length === 1 ? 'book' : 'books'}</h2>

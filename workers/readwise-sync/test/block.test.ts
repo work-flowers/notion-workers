@@ -82,7 +82,7 @@ test("the climb keeps the whole stack in view, and only ever draws back", () => 
 	for (const [width, height] of [[1076, 1140], [1280, 690], [390, 650]]) {
 		let before = Number.POSITIVE_INFINITY
 		for (let tall = 0.3; tall < 60; tall += 0.5) {
-			const { y, scale, elevation } = climbView(width, height, tall, 270, 110, 0)
+			const { y, scale, elevation } = climbView(width, height, tall, 132, 0)
 			const half = ((tall * Math.cos(elevation) + 11.2 * Math.sin(elevation)) * scale) / 2
 			assert.ok(y - half > 0 && y + half < height * 0.84, `${width} wide, ${tall} tall`)
 			assert.ok(scale <= before)
