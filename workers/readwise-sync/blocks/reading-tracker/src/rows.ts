@@ -6,12 +6,12 @@
  * mapped. Every reader tolerates null, so a missing column reads as empty.
  */
 import { isGenre } from "./lib/genres.ts"
+import type { BookHighlight } from "./lib/highlights.ts"
 import type { ReadingBook } from "./types/reading.ts"
 
 export type Value = { type: string; [field: string]: unknown } | null | undefined
 export type Getter = (key: string) => Value
 export interface Row {
-	pageId: string
 	cover: unknown
 	get: Getter
 }
@@ -32,13 +32,13 @@ export function coverUrl(cover: unknown): string | null {
 }
 
 /** Null for a row that isn't a book to show: private, or not a tracker book. */
-export function toBook({ pageId, cover, get }: Row, status: ReadingBook["status"]): ReadingBook | null {
+export function toBook({ cover, get }: Row, status: ReadingBook["status"]): ReadingBook | null {
 	const id = Number(text(get("bookId")))
 	if (!id || get("private")?.checkbox === true) return null
 	const genre = option(get("genre"))
 	return {
 		id,
-		pageId,
+		readwiseId: text(get("readwiseId")),
 		title: text(get("title")) || "Untitled",
 		author: text(get("author")) || null,
 		status,
@@ -50,6 +50,19 @@ export function toBook({ pageId, cover, get }: Row, status: ReadingBook["status"
 		cover: coverUrl(cover),
 		genre: isGenre(genre) ? genre : null,
 	}
+}
+
+/** In reading order. Rows with no text are left out. */
+export function toHighlights(rows: { id: string; get: Getter }[]): BookHighlight[] {
+	return rows
+		.map(({ id, get }) => ({
+			id,
+			text: text(get("text")),
+			note: text(get("note")) || null,
+			location: number(get("location")),
+		}))
+		.filter((h) => h.text)
+		.sort((a, b) => (a.location ?? 0) - (b.location ?? 0))
 }
 
 export function toGoals(rows: Getter[]): Map<number, number> {

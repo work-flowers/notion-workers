@@ -2,8 +2,8 @@ import type { Genre } from '@/lib/genres';
 
 export interface ReadingBook {
   id: number;
-  /** The book's page in Readwise Library. */
-  pageId: string;
+  /** Its id on the highlights side of Readwise. Empty for a book with no highlights. */
+  readwiseId: string;
   title: string;
   author: string | null;
   status: 'finished' | 'currently_reading';

@@ -77,6 +77,30 @@
 }
 .reading-spine-five { box-shadow: inset 0 3px 0 hsl(var(--star)); }
 
+/* The book's page edge, laid flat: one highlighter stroke per highlight, and a coral marker at the one being read. */
+.reading-fore-edge {
+  position: relative;
+  height: 3.5rem;
+  cursor: pointer;
+  touch-action: pan-y;
+  border-radius: 2px;
+  border-inline: .5rem solid #f4ead3;
+  background: repeating-linear-gradient(0deg, #f4ead3 0 2px, #d8cbab 2px 3px);
+  outline: none;
+}
+.reading-fore-edge:focus-visible { box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring)); }
+.reading-mark, .reading-mark-chosen { position: absolute; inset-block: 0; pointer-events: none; transform: translateX(-50%); }
+.reading-mark { background: #ffc21f; mix-blend-mode: darken; }
+.reading-mark-chosen { inset-block: -.4rem; width: 5px; border-radius: 3px; background: hsl(var(--calendar)); box-shadow: 0 0 0 2px hsl(var(--background)); transition: left .18s ease-out; }
+.reading-passage mark {
+  padding: .08em .15em;
+  color: inherit;
+  line-height: 1.5;
+  background: hsl(var(--star) / .62);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
 /* A larger close button that stays readable over the sky. */
 .reading-details > button:last-child {
   display: flex;

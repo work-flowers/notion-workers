@@ -1,6 +1,7 @@
 // Invented books only. This repo is public: never put real reading data here.
 import { GENRES } from "./lib/genres.ts"
 import { currentYear, today } from "./lib/sky.ts"
+import type { BookHighlight } from "./lib/highlights.ts"
 import type { ReadingBook } from "./types/reading.ts"
 
 const FIRST = ["The Quiet", "A Field Guide to", "Beyond the", "Notes from the", "The Last", "Small", "How to Build", "The Glass", "Letters to a", "An Uncommon"]
@@ -19,7 +20,8 @@ function mockBook(i: number, finished: string | null): ReadingBook {
 	const title = `${FIRST[(i * 7) % FIRST.length]} ${SECOND[(i * 5) % SECOND.length]}`
 	return {
 		id: i + 1,
-		pageId: `mock-${i + 1}`,
+		// Every sixth book has no highlights.
+		readwiseId: i % 6 === 5 ? "" : String(i + 1),
 		title,
 		author: AUTHORS[(i * 3) % AUTHORS.length],
 		status: finished ? "finished" : "currently_reading",
@@ -49,4 +51,34 @@ export function mockData(): { books: ReadingBook[]; goals: Map<number, number> }
 	})
 	const newestFirst = books.sort((a, b) => (b.finished_reading_at ?? "9").localeCompare(a.finished_reading_at ?? "9"))
 	return { books: newestFirst, goals: new Map([[year, 100]]) }
+}
+
+const PASSAGES = [
+	"The harbour kept its own hours, and nobody who arrived by the clock ever found it open.",
+	"She had learned that a map is mostly a list of the things its maker was willing to leave out. The coast was exact because ships paid for it. The hills behind were a guess, and the villages in them were three dots and an apology.",
+	"“You can mend a net or you can mend a boat,” he said, “but only one of them will wait for you.”",
+	"What the engine wanted was simple: to be warm, to be oiled, and to be listened to twice a day. Everything the manual added after that was there to comfort the reader. The old hands knew it. They would stand with one palm flat on the casing, the way you might steady a horse, and tell you within a week when the next bearing would go. The new hands wrote down the temperature. Both were right often enough to go on arguing, and the argument was the only part of the machine that never needed a spare.",
+	"Winter was not a season there. It was a neighbour.",
+	"An archive is a promise made by people who will not be around to keep it.",
+	"Nobody had asked the bees, which was, as it turned out, the whole of the problem.",
+	"He counted the lamps along the front, lost his place at forty, and began again. It was the closest thing to prayer he had.",
+]
+
+const HIGHLIGHTS = new Map<string, BookHighlight[]>()
+
+/** Bunched, as they are in a book that gets good halfway through. */
+export function mockHighlights(readwiseId: string): BookHighlight[] {
+	if (!readwiseId) return []
+	const known = HIGHLIGHTS.get(readwiseId)
+	if (known) return known
+	const n = Number(readwiseId)
+	const count = n % 7 === 0 ? 1 : n % 11 === 0 ? 420 : 8 + ((n * 13) % 40)
+	const made = Array.from({ length: count }, (_, i) => ({
+		id: `${n}-${i}`,
+		text: PASSAGES[(i * 3 + n) % PASSAGES.length],
+		note: i % 5 === 2 ? "An invented note, about why this one mattered." : null,
+		location: Math.round(4000 * ((i + 1) / count + 0.11 * Math.sin((i / count) * 14 + n))) + 500,
+	})).sort((a, b) => a.location - b.location)
+	HIGHLIGHTS.set(readwiseId, made)
+	return made
 }
