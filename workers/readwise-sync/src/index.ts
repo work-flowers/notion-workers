@@ -4,6 +4,7 @@ import * as Schema from "@notionhq/workers/schema";
 import type { Genre } from "./book-genres.js";
 import { directCovers } from "./covers.js";
 import { bookGenre, fetchGenreLabels, type GenreLabels } from "./genre-labels.js";
+import { type BookHighlight, bookHighlights, fetchExport, groupBooks } from "./highlights.js";
 import {
 	fetchGoal,
 	fetchHighlightBooks,
@@ -129,6 +130,26 @@ const goals = worker.database("readingGoals", {
 		properties: {
 			Year: Schema.title(),
 			Goal: Schema.number(),
+		},
+	},
+});
+
+// One row per highlight in a book, for the block's highlights view.
+const highlights = worker.database("bookHighlights", {
+	type: "managed",
+	initialTitle: "Book Highlights",
+	primaryKeyProperty: "Highlight ID",
+	schema: {
+		properties: {
+			Highlight: Schema.title(),
+			"Highlight ID": Schema.richText(),
+			Book: Schema.richText(),
+			// The highlights book id, as on Readwise Library.
+			"Readwise ID": Schema.richText(),
+			Location: Schema.number(),
+			Note: Schema.richText(),
+			Highlighted: Schema.date(DATE_FORMAT),
+			"Readwise URL": Schema.url(),
 		},
 	},
 });
@@ -332,6 +353,103 @@ worker.sync("readingGoalsSync", {
 	},
 });
 
+function highlightChange({ book, highlight: h, deleted }: BookHighlight) {
+	const key = String(h.id);
+	if (deleted) return { type: "delete" as const, key };
+	return {
+		type: "upsert" as const,
+		key,
+		properties: {
+			Highlight: Builder.title(h.text),
+			"Highlight ID": Builder.richText(key),
+			Book: Builder.richText(book.title),
+			"Readwise ID": Builder.richText(String(book.user_book_id)),
+			...(h.location != null ? { Location: Builder.number(h.location) } : {}),
+			Note: Builder.richText(h.note ?? ""),
+			...dateProp("Highlighted", h.highlighted_at),
+			...(h.readwise_url ? { "Readwise URL": Builder.url(h.readwise_url) } : {}),
+		},
+	};
+}
+
+// Readwise allows 240 requests/minute, but only 20 for its list of books.
+const readwiseApi = worker.pacer("readwiseApi", { allowedRequests: 15, intervalMs: 60_000 });
+
+// Every highlight of every book. Run by hand: once after the first deploy, and
+// again only to repair the database, since the delta sync also handles deletions.
+worker.sync("bookHighlightsBackfill", {
+	database: highlights,
+	mode: "replace",
+	schedule: "manual",
+	execute: async (state: { groups: number[][]; skip: number } | undefined) => {
+		const groups =
+			state?.groups ??
+			groupBooks((await fetchHighlightBooks()).filter((b) => b.num_highlights > 0), CHUNK);
+		const [ids, ...rest] = groups;
+		if (!ids) throw new Error("Readwise returned no books with highlights");
+		const skip = state?.skip ?? 0;
+		const found: BookHighlight[] = [];
+		let cursor: string | number | null = null;
+		do {
+			await readwiseApi.wait();
+			const page = await fetchExport({
+				ids: ids.join(","),
+				...(cursor ? { pageCursor: String(cursor) } : {}),
+			});
+			found.push(...bookHighlights(page).filter((h) => !h.deleted));
+			cursor = page.nextPageCursor;
+		} while (cursor);
+		const next = skip + CHUNK;
+		const nextState =
+			next < found.length
+				? { groups, skip: next }
+				: rest.length
+					? { groups: rest, skip: 0 }
+					: undefined;
+		return {
+			changes: found.slice(skip, next).map(highlightChange),
+			hasMore: !!nextState,
+			nextState,
+		};
+	},
+});
+
+// What changed since the last run, deletions included. The first run starts at
+// the time of deploy, so it relies on the backfill for everything older.
+type DeltaState = { since: string; until?: string; cursor?: string; skip?: number };
+
+worker.sync("bookHighlightsSync", {
+	database: highlights,
+	mode: "incremental",
+	schedule: "6h",
+	execute: async (state: DeltaState | undefined) => {
+		// Fixed for the whole run, and a minute behind, so nothing written while
+		// it pages is skipped by the next one.
+		const until = state?.until ?? new Date(Date.now() - 60_000).toISOString();
+		if (!state) return { changes: [], hasMore: false, nextState: { since: until } };
+		const { since, cursor, skip = 0 } = state;
+		await readwiseApi.wait();
+		const page = await fetchExport({
+			updatedAfter: since,
+			includeDeleted: "true",
+			...(cursor ? { pageCursor: cursor } : {}),
+		});
+		const found = bookHighlights(page);
+		const next = skip + CHUNK;
+		const nextState: DeltaState =
+			next < found.length
+				? { since, until, cursor, skip: next }
+				: page.nextPageCursor
+					? { since, until, cursor: String(page.nextPageCursor) }
+					: { since: until };
+		return {
+			changes: found.slice(skip, next).map(highlightChange),
+			hasMore: "until" in nextState,
+			nextState,
+		};
+	},
+});
+
 // The Books tab of the reading page (https://reading.chiuten.co) as a custom
 // block. See blocks/reading-tracker and this worker's CLAUDE.md.
 worker.customBlock("readingTracker", {
@@ -341,14 +459,13 @@ worker.customBlock("readingTracker", {
 	version: 1,
 	grants: [
 		{ action: "page.read", resource: "data_sources" },
-		// Cover images. Bookwise's come from its CloudFront host (see covers.ts;
-		// the bookwise.com grant only covers an address that couldn't be
-		// resolved). The Amazon hosts serve the highlights covers of books
+		// Cover images. Bookwise's come from its CloudFront host (see covers.ts).
+		// The Amazon and Readwise hosts serve the highlights covers of books
 		// Bookwise has none for.
-		{ action: "network.fetch", resource: "https://bookwise.com" },
 		{ action: "network.fetch", resource: "https://dfzgmkfntut7m.cloudfront.net" },
 		{ action: "network.fetch", resource: "https://m.media-amazon.com" },
 		{ action: "network.fetch", resource: "https://images-na.ssl-images-amazon.com" },
+		{ action: "network.fetch", resource: "https://readwise-assets.s3.amazonaws.com" },
 	],
 	dataSources: {
 		books: {
@@ -371,6 +488,11 @@ worker.customBlock("readingTracker", {
 				pages: { name: "Pages", description: "Page count.", type: "number" },
 				genre: { name: "Genre", description: "One of the eight genres.", type: "select" },
 				private: { name: "Private", description: "Ticked books are left out.", type: "checkbox" },
+				readwiseId: {
+					name: "Readwise ID",
+					description: "Finds the book's highlights.",
+					type: "rich_text",
+				},
 			},
 		},
 		goals: {
@@ -380,6 +502,21 @@ worker.customBlock("readingTracker", {
 			properties: {
 				year: { name: "Year", description: "Four-digit year.", type: "title" },
 				goal: { name: "Goal", description: "Books to finish that year.", type: "number" },
+			},
+		},
+		highlights: {
+			name: "Highlights",
+			description: "Book Highlights, kept by this worker. One row per highlight.",
+			icon: { type: "emoji", emoji: "🖍️" },
+			properties: {
+				text: { name: "Highlight", description: "The highlighted passage.", type: "title" },
+				readwiseId: {
+					name: "Readwise ID",
+					description: "Matches the book's Readwise ID.",
+					type: "rich_text",
+				},
+				location: { name: "Location", description: "Where it is in the book.", type: "number" },
+				note: { name: "Note", description: "Shown under the passage.", type: "rich_text" },
 			},
 		},
 	},

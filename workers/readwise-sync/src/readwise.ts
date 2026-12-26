@@ -53,7 +53,7 @@ export interface HighlightBook {
 	document_note: string | null;
 }
 
-function token(): string {
+export function token(): string {
 	const t = process.env.READWISE_API_TOKEN;
 	if (!t) {
 		throw new Error(

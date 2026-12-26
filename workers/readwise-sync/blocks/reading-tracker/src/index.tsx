@@ -1,5 +1,4 @@
 import { NotionDataSource, type DataSourceQueryItem } from "@notionhq/custom-blocks/data-sources"
-import { openPage } from "@notionhq/custom-blocks/navigation"
 import { NotionCustomBlock, useQuerySubscription } from "@notionhq/custom-blocks/react"
 import { StrictMode, useMemo } from "react"
 import ReactDOM from "react-dom/client"
@@ -9,8 +8,8 @@ import "@fontsource/barlow-semi-condensed/500.css"
 import "@fontsource/barlow-semi-condensed/600.css"
 import "./block.css"
 import { App, type AppProps } from "./App.tsx"
-import { OpenBook } from "./lib/open-book.ts"
-import { toBook, toGoals, type Getter } from "./rows.ts"
+import { HighlightSource } from "./lib/highlights.ts"
+import { toBook, toGoals, toHighlights, type Getter } from "./rows.ts"
 import type { ReadingBook } from "./types/reading.ts"
 
 /** The host caps a query at 999 rows. */
@@ -34,8 +33,30 @@ const getter = (item: DataSourceQueryItem): Getter => (key) => item.data.getProp
 
 const toBooks = (items: readonly DataSourceQueryItem[], status: ReadingBook["status"]) =>
 	items.flatMap(
-		(item) => toBook({ pageId: item.page.target.pageId, cover: item.data.cover, get: getter(item) }, status) ?? [],
+		(item) => toBook({ cover: item.data.cover, get: getter(item) }, status) ?? [],
 	)
+
+/**
+ * Read when a book is opened. If the database is unmapped or closed to this
+ * viewer there are no highlights, and the book's details leave them out.
+ */
+function useNotionHighlights(readwiseId: string) {
+	const query = useMemo(
+		() =>
+			NotionDataSource.fromKey("highlights").createQuery({
+				// A book without the id has no highlights, and no row has this one.
+				filter: { key: "readwiseId", richText: { equals: readwiseId || "none" } },
+				sorts: [{ key: "location", direction: "ascending" }],
+			}),
+		[readwiseId],
+	)
+	const { status, items } = useQuerySubscription(query, LIMIT)
+	const highlights = useMemo(
+		() => toHighlights(items.map((item) => ({ id: item.page.target.pageId, get: getter(item) }))),
+		[items],
+	)
+	return readwiseId && status === "loading" && items.length === 0 ? null : highlights
+}
 
 function Block() {
 	const finished = useQuerySubscription(FINISHED, LIMIT)
@@ -57,9 +78,9 @@ function Block() {
 			: { status: loading ? "loading" : "ready", books, goals: goalByYear, truncated: finished.hasMore }
 
 	return (
-		<OpenBook.Provider value={(id) => void openPage(NotionDataSource.fromKey("books").page(id), { mode: "side_peek" })}>
+		<HighlightSource.Provider value={useNotionHighlights}>
 			<App {...props} />
-		</OpenBook.Provider>
+		</HighlightSource.Provider>
 	)
 }
 
@@ -70,12 +91,12 @@ if (!root) throw new Error("Missing #root element")
 
 if (new URLSearchParams(window.location.search).has("mock")) {
 	// `?mock` renders invented books outside Notion.
-	void import("./mock.ts").then(({ mockData }) => {
+	void import("./mock.ts").then(({ mockData, mockHighlights }) => {
 		ReactDOM.createRoot(root).render(
 			<StrictMode>
-				<OpenBook.Provider value={(id) => console.info("open page", id)}>
+				<HighlightSource.Provider value={mockHighlights}>
 					<App status="ready" {...mockData()} />
-				</OpenBook.Provider>
+				</HighlightSource.Provider>
 			</StrictMode>,
 		)
 	})
