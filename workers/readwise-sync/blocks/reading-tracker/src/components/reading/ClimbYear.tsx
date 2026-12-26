@@ -5,7 +5,8 @@ import { BookCover } from '@/components/reading/BookCover';
 import { BookDetails } from '@/components/reading/BookDetails';
 import { Stars } from '@/components/reading/Stars';
 import { finishDate, finishLabel, MONTHS, runningPages } from '@/lib/reading';
-import { drawSpiral, fitCanvas, prefersReducedMotion, SPAN, stackBooks, stackHeight, STEP, type Slab } from '@/lib/spiral';
+import { climbView } from '@/lib/climb';
+import { drawSpiral, fitCanvas, prefersReducedMotion, stackBooks, STEP, type Slab } from '@/lib/spiral';
 import type { ReadingBook } from '@/types/reading';
 
 /** How far to scroll for each book, and for the pull back to the whole year at the end. */
@@ -17,8 +18,6 @@ const SHORTEST = 600;
 const COVERS_BELOW = 20, COVERS_AHEAD = 6;
 /** A device that needs longer than this per frame gets a coarser picture while it moves. */
 const SLOW_FRAME_MS = 24, SLOW_FRAMES = 5;
-
-const mix = (from: number, to: number, share: number) => from + (to - from) * share;
 
 /** Keeps a small copy of the cover, so drawing it many times a second stays cheap. */
 function loadCover(slab: Slab, book: ReadingBook, onReady: () => void) {
@@ -37,13 +36,14 @@ function loadCover(slab: Slab, book: ReadingBook, onReady: () => void) {
   image.src = book.cover;
 }
 
-/** The year from the first book to the last: scrolling climbs the spiral, then pulls back to show all of it. */
+/** The year from the first book to the last: scrolling climbs the spiral, which shrinks to stay in view, and ends on the year's totals. */
 export function ClimbYear({ books, year, room, onClose }: { books: ReadingBook[]; year: number; /** How much of the block was on screen when this opened, which is the most it can fill. */ room: number; onClose: () => void }) {
   const tallness = Math.max(SHORTEST, Math.floor(room));
   const slabs = useMemo(() => stackBooks(books, PER_PAGE), [books]);
   const pages = useMemo(() => runningPages(books), [books]);
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const cover = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
   const [whole, setWhole] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
@@ -55,7 +55,7 @@ export function ClimbYear({ books, year, room, onClose }: { books: ReadingBook[]
   useEffect(() => {
     const el = canvas.current, ctx = el?.getContext('2d');
     if (!scroller || !el || !ctx) return;
-    const still = prefersReducedMotion(), tall = stackHeight(slabs);
+    const still = prefersReducedMotion();
     let raf = 0, before = 0, slow = 0, stale = true, sharp = true;
     let at = Math.min(last, scroller.scrollTop / PER_BOOK), back = 0;
     const refresh = () => { stale = true; };
@@ -75,15 +75,9 @@ export function ClimbYear({ books, year, room, onClose }: { books: ReadingBook[]
       setCurrent(top); setWhole(share > 0.5);
       for (let i = Math.max(0, top - COVERS_BELOW); i <= Math.min(last, top + COVERS_AHEAD); i++) loadCover(slabs[i], books[i], refresh);
       const { ratio, width, height } = fitCanvas(el, sharp ? 2 : 1);
-      const wide = width >= 1024, near = wide ? height / 11 : Math.min(width / 10.4, height / 11);
-      drawSpiral(ctx, slabs.slice(0, top + 1), {
-        yaw: Math.PI / 2 - at * STEP + 0.42,
-        elevation: mix(0.5, 0.3, share),
-        scale: mix(near, Math.min(width / SPAN, height * 0.66 / (tall * Math.cos(0.3) + 11.2 * Math.sin(0.3))), share),
-        x: width * (wide ? 0.62 : 0.5),
-        y: height * mix(wide ? 0.52 : 0.5, 0.42, share),
-        atHeight: mix(slabs[below].y + slabs[below].thick * (at - below), tall / 2, share),
-      }, ratio);
+      const next = slabs[Math.min(last, below + 1)], tall = slabs[below].y + slabs[below].thick + (at - below) * next.thick;
+      const view = climbView(width, height, tall, cover.current!.getBoundingClientRect().right - el.getBoundingClientRect().left, share);
+      drawSpiral(ctx, slabs.slice(0, top + 1), { yaw: Math.PI / 2 - at * STEP + 0.42, ...view }, ratio);
     };
     raf = requestAnimationFrame(frame);
     window.addEventListener('resize', refresh);
@@ -116,7 +110,8 @@ export function ClimbYear({ books, year, room, onClose }: { books: ReadingBook[]
             </div>
             <button type="button" onClick={onClose} aria-label="Close" className="z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-background/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X className="h-5 w-5" /></button>
           </div>
-          <div aria-hidden="true" className={`${hidden} absolute left-1/2 top-[10%] w-36 -translate-x-[8%] transition-opacity sm:w-40 lg:left-[34%] lg:top-[14%] lg:w-48 lg:translate-x-0`}><BookCover key={book.id} book={book} /></div>
+          {/* A fixed place, clear of a three-digit number, whatever the current one is. */}
+          <div aria-hidden="true" className={`${hidden} pointer-events-none absolute inset-x-0 top-0 mx-auto max-w-6xl transition-opacity`}><div ref={cover} className="absolute left-5 top-[12.75rem] w-28 sm:left-8 lg:left-[17rem] lg:top-24 lg:w-48"><BookCover key={book.id} book={book} steady /></div></div>
           <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-6xl items-end justify-between gap-4 p-5 pb-8 sm:px-8">
             <div aria-live="polite" className="min-w-0">{whole ? <>
               <h2 className="font-display text-5xl leading-tight lg:text-7xl">{books.length} {books.length === 1 ? 'book' : 'books'}</h2>

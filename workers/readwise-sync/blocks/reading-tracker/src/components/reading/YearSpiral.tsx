@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { ArrowUp } from 'lucide-react';
-import { drawSpiral, fitCanvas, prefersReducedMotion, SPAN, stackBooks, stackHeight } from '@/lib/spiral';
+import { SPAN } from '@/lib/climb';
+import { drawSpiral, fitCanvas, prefersReducedMotion, stackBooks, stackHeight } from '@/lib/spiral';
 import type { ReadingBook } from '@/types/reading';
 
 const TURN_MS = 2600, ELEVATION = 0.36, PER_PAGE = 0.00092;

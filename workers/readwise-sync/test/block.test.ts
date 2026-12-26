@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
+import { climbView } from "../blocks/reading-tracker/src/lib/climb.ts"
 import { placeNear } from "../blocks/reading-tracker/src/lib/place.ts"
 import { marks, nearest } from "../blocks/reading-tracker/src/lib/highlights.ts"
 import { GENRES } from "../blocks/reading-tracker/src/lib/genres.ts"
@@ -75,6 +76,19 @@ test("highlights are in reading order, without empty rows", () => {
 		{ id: "a", text: "First", note: null, location: 10 },
 		{ id: "b", text: "Second", note: null, location: 90 },
 	])
+})
+
+test("the climb keeps the whole stack in view, and only ever draws back", () => {
+	for (const [width, height] of [[1076, 1140], [1280, 690], [390, 650]]) {
+		let before = Number.POSITIVE_INFINITY
+		for (let tall = 0.3; tall < 60; tall += 0.5) {
+			const { y, scale, elevation } = climbView(width, height, tall, 132, 0)
+			const half = ((tall * Math.cos(elevation) + 11.2 * Math.sin(elevation)) * scale) / 2
+			assert.ok(y - half > 0 && y + half < height * 0.84, `${width} wide, ${tall} tall`)
+			assert.ok(scale <= before)
+			before = scale
+		}
+	}
 })
 
 test("marks sit at each highlight's place in the book, or evenly without one", () => {
