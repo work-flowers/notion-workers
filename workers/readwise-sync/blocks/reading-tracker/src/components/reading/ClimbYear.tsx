@@ -11,8 +11,8 @@ import type { ReadingBook } from '@/types/reading';
 /** How far to scroll for each book, and for the pull back to the whole year at the end. */
 const PER_BOOK = 90, PULL_BACK = 700;
 const PER_PAGE = 0.0014;
-/** The block is as tall as its content, so the climb gets a fixed height instead of filling the screen. */
-const HEIGHT = 680;
+/** The least height the climb gets, when little of the block is on screen. */
+const SHORTEST = 600;
 /** Covers are fetched only for the books in view, plus a few ahead. */
 const COVERS_BELOW = 20, COVERS_AHEAD = 6;
 /** A device that needs longer than this per frame gets a coarser picture while it moves. */
@@ -38,7 +38,8 @@ function loadCover(slab: Slab, book: ReadingBook, onReady: () => void) {
 }
 
 /** The year from the first book to the last: scrolling climbs the spiral, then pulls back to show all of it. */
-export function ClimbYear({ books, year, onClose }: { books: ReadingBook[]; year: number; onClose: () => void }) {
+export function ClimbYear({ books, year, room, onClose }: { books: ReadingBook[]; year: number; /** How much of the block was on screen when this opened, which is the most it can fill. */ room: number; onClose: () => void }) {
+  const tallness = Math.max(SHORTEST, Math.floor(room));
   const slabs = useMemo(() => stackBooks(books, PER_PAGE), [books]);
   const pages = useMemo(() => runningPages(books), [books]);
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
@@ -102,8 +103,8 @@ export function ClimbYear({ books, year, onClose }: { books: ReadingBook[]; year
   const month = Number(finishDate(book.finished_reading_at)?.slice(5, 7));
   const hidden = whole ? 'invisible opacity-0' : '';
   return <>
-    <section ref={setScroller} tabIndex={0} aria-label={`${year}, book by book`} onKeyDown={onKeyDown} className="overflow-y-auto outline-none [scrollbar-width:none]" style={{ height: HEIGHT }}>
-      <div style={{ height: HEIGHT + last * PER_BOOK + PULL_BACK }}><div className="sticky top-0 overflow-hidden" style={{ height: HEIGHT }}>
+    <section ref={setScroller} tabIndex={0} aria-label={`${year}, book by book`} onKeyDown={onKeyDown} className="overflow-y-auto outline-none [scrollbar-width:none]" style={{ height: tallness }}>
+      <div style={{ height: tallness + last * PER_BOOK + PULL_BACK }}><div className="sticky top-0 overflow-hidden" style={{ height: tallness }}>
         <Sky month={month} className="h-full [&>div]:h-full">
           <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 h-full w-full" />
           <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-background via-background/70 to-transparent" />

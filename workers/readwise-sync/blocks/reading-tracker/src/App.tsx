@@ -11,6 +11,7 @@ import { YearMix } from '@/components/reading/YearMix';
 import { YearSpiral } from '@/components/reading/YearSpiral';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { finishedInYear, finishYears, inFinishOrder, pagesInFinishedBooks } from '@/lib/reading';
+import { onScreen } from '@/lib/place';
 import { currentYear, openingMonth } from '@/lib/sky';
 import type { ReadingBook } from '@/types/reading';
 
@@ -28,7 +29,8 @@ export function App({ status, message, books, goals, truncated = false }: AppPro
   const thisYear = currentYear();
   const [year, setYear] = useState(thisYear);
   const [month, setMonth] = useState(() => openingMonth(thisYear));
-  const [climbing, setClimbing] = useState(false);
+  // While the climb is open, the height it has to fill.
+  const [climbing, setClimbing] = useState<number | null>(null);
   const finished = useMemo(() => finishedInYear(books, year), [books, year]);
   const pages = useMemo(() => pagesInFinishedBooks(books, year), [books, year]);
   const climb = useMemo(() => inFinishOrder(books, year), [books, year]);
@@ -42,7 +44,7 @@ export function App({ status, message, books, goals, truncated = false }: AppPro
   const selectYear = (value: number) => { setYear(value); setMonth(openingMonth(value)); };
   const calendar = ready && <FinishCalendar books={books} year={year} month={month} onMonthChange={setMonth} />;
 
-  if (climbing && climb.length > 0) return <div className="reading-block"><ClimbYear books={climb} year={year} onClose={() => setClimbing(false)} /></div>;
+  if (climbing !== null && climb.length > 0) return <div className="reading-block"><ClimbYear books={climb} year={year} room={climbing} onClose={() => setClimbing(null)} /></div>;
   return <div className="reading-block">
     <Sky month={openingMonth(year)}>
       <div className="relative mx-auto flex max-w-6xl items-start justify-between gap-8 px-5 pb-7 pt-12 sm:px-8 lg:min-h-[23rem] lg:pb-12">
@@ -50,7 +52,7 @@ export function App({ status, message, books, goals, truncated = false }: AppPro
           <div className="flex items-center justify-between gap-3 lg:justify-start lg:gap-5"><h1 className="font-display text-[1.35rem] leading-tight sm:text-3xl lg:whitespace-nowrap lg:text-[2.1rem]">Dennis’ Reading History</h1><Select value={String(year)} onValueChange={v => selectYear(Number(v))}><SelectTrigger className="h-11 w-24 shrink-0 border-foreground/35 bg-background/35 text-lg font-semibold" aria-label="Reading year"><SelectValue /></SelectTrigger><SelectContent>{years.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent></Select></div>
           {ready && <ReadingSummaryHeader finished={finished.length} pages={pages} average={average} goal={goal} yearOver={year < thisYear} />}
         </div>
-        {ready && climb.length > 0 && <YearSpiral books={climb} toGo={toGo} onOpen={() => setClimbing(true)} className="absolute bottom-4 right-5 top-[7.1rem] w-[8.6rem] sm:right-8 lg:static lg:h-[23rem] lg:w-44 lg:shrink-0" />}
+        {ready && climb.length > 0 && <YearSpiral books={climb} toGo={toGo} onOpen={() => onScreen(document.getElementById('root')!, (from, to) => setClimbing(to - from))} className="absolute bottom-4 right-5 top-[7.1rem] w-[8.6rem] sm:right-8 lg:static lg:h-[23rem] lg:w-44 lg:shrink-0" />}
         {calendar && <div className="hidden w-[21.25rem] shrink-0 lg:block">{calendar}</div>}
       </div>
     </Sky>
