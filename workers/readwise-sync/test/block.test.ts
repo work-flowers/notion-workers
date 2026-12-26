@@ -6,6 +6,7 @@ import { marks, nearest } from "../blocks/reading-tracker/src/lib/highlights.ts"
 import { GENRES } from "../blocks/reading-tracker/src/lib/genres.ts"
 import { coverUrl, toBook, toGoals, toHighlights, type Value } from "../blocks/reading-tracker/src/rows.ts"
 import { GENRES as WORKER_GENRES } from "../src/book-genres.ts"
+import { highlightText } from "../src/highlights.ts"
 
 const rich = (s: string) => ({ type: "rich_text", richText: [{ plainText: s }] })
 const row = (over: Record<string, Value> = {}) => {
@@ -65,16 +66,26 @@ test("the block and the worker list the same genres", () => {
 	assert.deepEqual([...GENRES], [...WORKER_GENRES])
 })
 
-test("highlights are in reading order, without empty rows", () => {
-	const row = (id: string, words: string, location: number | null) => ({
-		id,
-		get: (key: string): Value =>
-			key === "text" ? { type: "title", title: [{ plainText: words }] } : key === "location" ? { type: "number", number: location } : null,
-	})
-	assert.deepEqual(toHighlights([row("b", "Second", 90), row("c", "", 50), row("a", "First", 10)]), [
-		{ id: "a", text: "First", note: null, location: 10 },
-		{ id: "b", text: "Second", note: null, location: 90 },
-	])
+test("the block reads back what the worker writes, across columns", () => {
+	const made = (id: number, over = {}) => ({ id, text: `Passage ${id}.`, note: null, location: id * 10, ...over })
+	const list = [
+		made(3, { note: "A thought.\n\nAnd another." }),
+		made(1, { text: "Two\n\nparagraphs with ⁂ and ✎ in them." }),
+		made(2, { text: "A Heading", note: ".h2" }),
+		made(4, { location: null }),
+	]
+	for (const size of [20, 60, 10_000]) {
+		const columns = highlightText(list, size)
+		assert.ok(size < 10_000 ? columns.length > 1 : columns.length === 1)
+		const found = toHighlights((key) => rich(columns[Number(key.slice(4)) - 1] ?? ""))
+		assert.deepEqual(found, [
+			{ id: "0", text: "Passage 4.", note: null, heading: false, location: null },
+			{ id: "1", text: "Two\n\nparagraphs with * and - in them.", note: null, heading: false, location: 10 },
+			{ id: "2", text: "A Heading", note: null, heading: true, location: 20 },
+			{ id: "3", text: "Passage 3.", note: "A thought.\n\nAnd another.", heading: false, location: 30 },
+		])
+	}
+	assert.deepEqual(toHighlights(() => null), [])
 })
 
 test("marks sit at each highlight's place in the book, or evenly without one", () => {

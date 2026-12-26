@@ -52,17 +52,32 @@ export function toBook({ cover, get }: Row, status: ReadingBook["status"]): Read
 	}
 }
 
-/** In reading order. Rows with no text are left out. */
-export function toHighlights(rows: { id: string; get: Getter }[]): BookHighlight[] {
-	return rows
-		.map(({ id, get }) => ({
-			id,
-			text: text(get("text")),
-			note: text(get("note")) || null,
-			location: number(get("location")),
-		}))
-		.filter((h) => h.text)
-		.sort((a, b) => (a.location ?? 0) - (b.location ?? 0))
+/** A Readwise heading tag, such as ".h1", which marks the passage as a heading rather than saying something about it. */
+const HEADING = /^\.h\d$/
+
+/** One text column of highlights, as the worker writes them (record in its src/highlights.ts). */
+export function parseHighlights(column: string): Omit<BookHighlight, "id">[] {
+	return column.split("⁂").slice(1).map((record) => {
+		const [, location = "", body = ""] = record.match(/^ ?(\d*)\n?([^]*)$/) ?? []
+		const [words = "", note = ""] = body.split("\n✎ ")
+		const heading = HEADING.test(note.trim())
+		return {
+			text: words.trim(),
+			note: heading ? null : note.trim() || null,
+			heading,
+			location: location ? Number(location) : null,
+		}
+	})
+}
+
+/** A book's highlights, in the order the worker wrote them: reading order. */
+export function toHighlights(get: Getter): BookHighlight[] {
+	const found: BookHighlight[] = []
+	for (let i = 1; ; i++) {
+		const column = text(get(`text${i}`))
+		if (!column) return found
+		for (const h of parseHighlights(column)) if (h.text) found.push({ id: String(found.length), ...h })
+	}
 }
 
 export function toGoals(rows: Getter[]): Map<number, number> {

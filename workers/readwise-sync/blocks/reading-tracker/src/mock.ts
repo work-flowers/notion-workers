@@ -75,8 +75,9 @@ export function mockHighlights(readwiseId: string): BookHighlight[] {
 	const count = n % 7 === 0 ? 1 : n % 11 === 0 ? 420 : 8 + ((n * 13) % 40)
 	const made = Array.from({ length: count }, (_, i) => ({
 		id: `${n}-${i}`,
-		text: PASSAGES[(i * 3 + n) % PASSAGES.length],
-		note: i % 5 === 2 ? "An invented note, about why this one mattered." : null,
+		text: i % 9 === 4 ? "Part of the Map" : PASSAGES[(i * 3 + n) % PASSAGES.length],
+		heading: i % 9 === 4,
+		note: i % 5 === 2 && i % 9 !== 4 ? "An invented note, about why this one mattered." : null,
 		location: Math.round(4000 * ((i + 1) / count + 0.11 * Math.sin((i / count) * 14 + n))) + 500,
 	})).sort((a, b) => a.location - b.location)
 	HIGHLIGHTS.set(readwiseId, made)

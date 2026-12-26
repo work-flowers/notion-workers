@@ -158,6 +158,13 @@ export function matchBooks(
 	return { byTrackerId, unmatched };
 }
 
+/** The highlighted books that may be shown: on a shelf, and not marked private there. */
+export function publicBooks(tracker: TrackerBook[], highlights: HighlightBook[]): HighlightBook[] {
+	const live = tracker.filter((b) => b.status !== "deleted");
+	const { byTrackerId } = matchBooks(live, highlights.filter((h) => h.num_highlights > 0));
+	return live.filter((b) => !b.is_private).flatMap((b) => byTrackerId.get(b.id) ?? []);
+}
+
 /** The reading goal set in Readwise for a year, or null when none was set. */
 export async function fetchGoal(year: number): Promise<number | null> {
 	const url = `https://readwise.io/books/api/v1/stats/summary?period=year&year=${year}`;

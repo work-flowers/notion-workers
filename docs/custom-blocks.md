@@ -409,7 +409,7 @@ buries the one-word fix.
 
 **A block can't read a page's body.** The SDK reads properties, cover and icon
 (checked on 0.8.0 and 0.10.3). Content a block has to show needs a property, so
-`readwise-sync` syncs highlights to a database of their own for its block.
+`readwise-sync` writes each book's highlights into text columns for its block.
 
 **Opening a Notion page: use `openPage`** (`@notionhq/custom-blocks/navigation`,
 0.8.0). `openPage(NotionDataSource.fromKey(key).page(pageId), { mode:

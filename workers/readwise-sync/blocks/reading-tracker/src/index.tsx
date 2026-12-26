@@ -46,13 +46,12 @@ function useNotionHighlights(readwiseId: string) {
 			NotionDataSource.fromKey("highlights").createQuery({
 				// A book without the id has no highlights, and no row has this one.
 				filter: { key: "readwiseId", richText: { equals: readwiseId || "none" } },
-				sorts: [{ key: "location", direction: "ascending" }],
 			}),
 		[readwiseId],
 	)
-	const { status, items } = useQuerySubscription(query, LIMIT)
+	const { status, items } = useQuerySubscription(query, { limit: 1 })
 	const highlights = useMemo(
-		() => toHighlights(items.map((item) => ({ id: item.page.target.pageId, get: getter(item) }))),
+		() => (items[0] ? toHighlights(getter(items[0])) : []),
 		[items],
 	)
 	return readwiseId && status === "loading" && items.length === 0 ? null : highlights

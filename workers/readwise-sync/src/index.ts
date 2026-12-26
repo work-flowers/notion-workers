@@ -4,13 +4,14 @@ import * as Schema from "@notionhq/workers/schema";
 import type { Genre } from "./book-genres.js";
 import { directCovers } from "./covers.js";
 import { bookGenre, fetchGenreLabels, type GenreLabels } from "./genre-labels.js";
-import { type BookHighlight, bookHighlights, fetchExport, groupBooks } from "./highlights.js";
+import { type ExportedBook, type ExportPage, fetchExport, groupBooks, highlightText, liveBooks } from "./highlights.js";
 import {
 	fetchGoal,
 	fetchHighlightBooks,
 	fetchTrackerBooks,
 	type HighlightBook,
 	matchBooks,
+	publicBooks,
 	type TrackerBook,
 } from "./readwise.js";
 import { relinkHighlights } from "./relink.js";
@@ -134,22 +135,26 @@ const goals = worker.database("readingGoals", {
 	},
 });
 
-// One row per highlight in a book, for the block's highlights view.
-const highlights = worker.database("bookHighlights", {
+// One row per book, for the block's highlights view: a block can read a page's
+// properties but not its body. The longest book had 312,000 characters of
+// highlights on 2026-12-26, so the text is spread over several columns.
+const TEXT_SIZE = 45_000;
+const TEXT_COLUMNS = ["Text 1", "Text 2", "Text 3", "Text 4", "Text 5", "Text 6", "Text 7", "Text 8"] as const;
+
+const highlights = worker.database("highlightsByBook", {
 	type: "managed",
-	initialTitle: "Book Highlights",
-	primaryKeyProperty: "Highlight ID",
+	initialTitle: "Highlights by Book",
+	primaryKeyProperty: "Readwise ID",
 	schema: {
 		properties: {
-			Highlight: Schema.title(),
-			"Highlight ID": Schema.richText(),
-			Book: Schema.richText(),
+			Book: Schema.title(),
 			// The highlights book id, as on Readwise Library.
 			"Readwise ID": Schema.richText(),
-			Location: Schema.number(),
-			Note: Schema.richText(),
-			Highlighted: Schema.date(DATE_FORMAT),
-			"Readwise URL": Schema.url(),
+			Highlights: Schema.number(),
+			...(Object.fromEntries(TEXT_COLUMNS.map((c) => [c, Schema.richText()])) as Record<
+				(typeof TEXT_COLUMNS)[number],
+				ReturnType<typeof Schema.richText>
+			>),
 		},
 	},
 });
@@ -353,99 +358,60 @@ worker.sync("readingGoalsSync", {
 	},
 });
 
-function highlightChange({ book, highlight: h, deleted }: BookHighlight) {
-	const key = String(h.id);
-	if (deleted) return { type: "delete" as const, key };
+// Readwise allows 240 requests/minute, but only 20 for its list of books.
+const readwiseApi = worker.pacer("readwiseApi", { allowedRequests: 15, intervalMs: 60_000 });
+
+async function exportAll(params: Record<string, string>): Promise<ExportPage[]> {
+	const pages: ExportPage[] = [];
+	let cursor: string | number | null = null;
+	do {
+		await readwiseApi.wait();
+		const page = await fetchExport({ ...params, ...(cursor ? { pageCursor: String(cursor) } : {}) });
+		pages.push(page);
+		cursor = page.nextPageCursor;
+	} while (cursor);
+	return pages;
+}
+
+function highlightChange(b: ExportedBook) {
+	const key = String(b.user_book_id);
+	const parts = highlightText(b.highlights, TEXT_SIZE);
+	if (parts.length > TEXT_COLUMNS.length) {
+		console.warn(`Book ${key} needs ${parts.length} text columns; its last highlights are left out.`);
+	}
 	return {
 		type: "upsert" as const,
 		key,
 		properties: {
-			Highlight: Builder.title(h.text),
-			"Highlight ID": Builder.richText(key),
-			Book: Builder.richText(book.title),
-			"Readwise ID": Builder.richText(String(book.user_book_id)),
-			...(h.location != null ? { Location: Builder.number(h.location) } : {}),
-			Note: Builder.richText(h.note ?? ""),
-			...dateProp("Highlighted", h.highlighted_at),
-			...(h.readwise_url ? { "Readwise URL": Builder.url(h.readwise_url) } : {}),
+			Book: Builder.title(b.title),
+			"Readwise ID": Builder.richText(key),
+			Highlights: Builder.number(b.highlights.length),
+			...(Object.fromEntries(
+				TEXT_COLUMNS.map((c, i) => [c, Builder.richText(parts[i] ?? "")]),
+			) as Record<(typeof TEXT_COLUMNS)[number], ReturnType<typeof Builder.richText>>),
 		},
 	};
 }
 
-// Readwise allows 240 requests/minute, but only 20 for its list of books.
-const readwiseApi = worker.pacer("readwiseApi", { allowedRequests: 15, intervalMs: 60_000 });
-
-// Every highlight of every book. Run by hand: once after the first deploy, and
-// again only to repair the database, since the delta sync also handles deletions.
-worker.sync("bookHighlightsBackfill", {
+// Every book with highlights, a group at a time. Replace mode removes a book
+// that lost its last highlight, left the tracker or was marked private.
+worker.sync("highlightsByBookSync", {
 	database: highlights,
 	mode: "replace",
-	schedule: "manual",
-	execute: async (state: { groups: number[][]; skip: number } | undefined) => {
-		const groups =
-			state?.groups ??
-			groupBooks((await fetchHighlightBooks()).filter((b) => b.num_highlights > 0), CHUNK);
+	schedule: "1d",
+	execute: async (state: { groups: number[][] } | undefined) => {
+		let groups = state?.groups;
+		if (!groups) {
+			const [tracker, highlighted] = await Promise.all([fetchTrackerBooks(), fetchHighlightBooks()]);
+			groups = groupBooks(publicBooks(tracker, highlighted), 500);
+		}
 		const [ids, ...rest] = groups;
+		// An empty cycle would remove every row, so take it as Readwise failing.
 		if (!ids) throw new Error("Readwise returned no books with highlights");
-		const skip = state?.skip ?? 0;
-		const found: BookHighlight[] = [];
-		let cursor: string | number | null = null;
-		do {
-			await readwiseApi.wait();
-			const page = await fetchExport({
-				ids: ids.join(","),
-				...(cursor ? { pageCursor: String(cursor) } : {}),
-			});
-			found.push(...bookHighlights(page).filter((h) => !h.deleted));
-			cursor = page.nextPageCursor;
-		} while (cursor);
-		const next = skip + CHUNK;
-		const nextState =
-			next < found.length
-				? { groups, skip: next }
-				: rest.length
-					? { groups: rest, skip: 0 }
-					: undefined;
 		return {
-			changes: found.slice(skip, next).map(highlightChange),
-			hasMore: !!nextState,
-			nextState,
-		};
-	},
-});
-
-// What changed since the last run, deletions included. The first run starts at
-// the time of deploy, so it relies on the backfill for everything older.
-type DeltaState = { since: string; until?: string; cursor?: string; skip?: number };
-
-worker.sync("bookHighlightsSync", {
-	database: highlights,
-	mode: "incremental",
-	schedule: "6h",
-	execute: async (state: DeltaState | undefined) => {
-		// Fixed for the whole run, and a minute behind, so nothing written while
-		// it pages is skipped by the next one.
-		const until = state?.until ?? new Date(Date.now() - 60_000).toISOString();
-		if (!state) return { changes: [], hasMore: false, nextState: { since: until } };
-		const { since, cursor, skip = 0 } = state;
-		await readwiseApi.wait();
-		const page = await fetchExport({
-			updatedAfter: since,
-			includeDeleted: "true",
-			...(cursor ? { pageCursor: cursor } : {}),
-		});
-		const found = bookHighlights(page);
-		const next = skip + CHUNK;
-		const nextState: DeltaState =
-			next < found.length
-				? { since, until, cursor, skip: next }
-				: page.nextPageCursor
-					? { since, until, cursor: String(page.nextPageCursor) }
-					: { since: until };
-		return {
-			changes: found.slice(skip, next).map(highlightChange),
-			hasMore: "until" in nextState,
-			nextState,
+			changes: liveBooks(await exportAll({ ids: ids.join(",") })).map(highlightChange),
+			hasMore: rest.length > 0,
+			nextState: rest.length > 0 ? { groups: rest } : undefined,
 		};
 	},
 });
@@ -506,17 +472,20 @@ worker.customBlock("readingTracker", {
 		},
 		highlights: {
 			name: "Highlights",
-			description: "Book Highlights, kept by this worker. One row per highlight.",
+			description: "Highlights by Book, kept by this worker. One row per book.",
 			icon: { type: "emoji", emoji: "🖍️" },
 			properties: {
-				text: { name: "Highlight", description: "The highlighted passage.", type: "title" },
 				readwiseId: {
 					name: "Readwise ID",
 					description: "Matches the book's Readwise ID.",
 					type: "rich_text",
 				},
-				location: { name: "Location", description: "Where it is in the book.", type: "number" },
-				note: { name: "Note", description: "Shown under the passage.", type: "rich_text" },
+				...Object.fromEntries(
+					TEXT_COLUMNS.map((name, i) => [
+						`text${i + 1}`,
+						{ name, description: "The book's highlights, continued from the column before.", type: "rich_text" as const },
+					]),
+				),
 			},
 		},
 	},

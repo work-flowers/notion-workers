@@ -5,7 +5,7 @@ Syncs Dennis's Readwise book library into a managed Notion database. It combines
 - **Readwise Books**, the reading tracker (`GET https://readwise.io/books/api/v1/books/`, `limit=1000`, follows `next`). It is the backbone: every book on a shelf, with reading dates, rating, progress and catalogue data. On 2026-11-21 it held 1,155 books, of which 1,090 were live; the other 65 sit on the `deleted` shelf and are skipped. 628 came from a Goodreads import, and most of those have no highlights. This endpoint isn't in Readwise's public API docs; it was found by probing, and it backs the Readwise MCP's `books_*` tools.
 - **Readwise highlights** (`GET /api/v2/books/?category=books`): only books that have highlights (379 on 2026-11-21). It supplies highlight count, last highlight, source, tags, document note and the highlights page link.
 
-Readwise Library holds per-book metadata and the highlight count. The highlights themselves go to a second database, Book Highlights (see below).
+Readwise Library holds per-book metadata and the highlight count. The highlights themselves go to a second database, Highlights by Book (see below).
 
 ## Notion
 
@@ -38,25 +38,27 @@ Both exist for the reading tracker block below.
 - **A failed label request never fails the sync.** It logs `Genre labels unavailable` and leaves `Genre` out of the upsert for books that aren't hand-sorted. **Unverified:** whether an omitted property keeps its old value or is cleared. If genres vanish after such a run, that is why, and the next good run refills them.
 - **Reading Goals** (`readingGoals`, `readingGoalsSync`, daily) has one row per year with a goal in Readwise (`GET /books/api/v1/stats/summary?period=year&year=…`, `target_books_read`). 2026 is the first year with one, so earlier years aren't requested.
 
-## Book Highlights
+## Highlights by Book
 
-`bookHighlights` has one row per highlight in a book, about 14,000 of them, from Readwise's export API (`GET /api/v2/export/`, `src/highlights.ts`). It exists because a custom block can read page properties but not page bodies, and Readwise's own Notion export keeps highlights in page bodies.
+`highlightsByBook` has one row per book, about 380 of them, with all of its highlights as text, from Readwise's export API (`GET /api/v2/export/`, `src/highlights.ts`). It exists for the block: a block can read page properties but not page bodies, and Readwise's own Notion export (below) keeps highlights in page bodies.
 
-- **`bookHighlightsBackfill`** (`replace`, manual) loads every highlight. **Run it once after the first deploy**: `ntn workers sync trigger bookHighlightsBackfill`. After that it is only for repairs.
-- **`bookHighlightsSync`** (`incremental`, every 6h) asks for what changed since its last run, with `includeDeleted`, so it also removes highlights deleted in Readwise. Its first run only records the time.
-- `Readwise ID` is the same value as on Readwise Library, and is how the block finds a book's highlights. `Location` has no fixed unit (Kindle location, page or order), so it only compares within one book.
-- Highlights of articles are skipped. Highlights of private books are not: nothing in the export says a book is private.
+- **`highlightsByBookSync`** (`replace`, daily) rewrites every book, about 500 highlights per call. Replace mode removes a book whose highlights were all deleted, or that is now private.
+- **Text 1 to Text 8** hold up to 45,000 characters each, split between highlights, never inside one. The longest book had 312,000 characters in December 2026. A book that needs a ninth column loses its last highlights and logs a warning.
+- **Format:** `⁂ <location>`, the passage, then `✎ <note>` when there is one. `highlightText` writes it and `parseHighlights` in the block's `rows.ts` reads it, so change both together; a test runs one through the other. `Location` has no fixed unit (Kindle location, page or order), so it only compares within one book.
+- `Readwise ID` is the same value as on Readwise Library, and is how the block finds a book's row.
+- **Left out:** articles, private books, and books that match nothing in the tracker (the block doesn't show those either). Notes are included.
+- It replaced `bookHighlights` (database "Book Highlights"), which had one row per highlight and was deployed on 2026-12-26. Undeclaring a database doesn't delete it, so that one has to be removed by hand.
 
 ## Reading tracker block (`readingTracker`)
 
-A custom block in `blocks/reading-tracker/` (general guide: [`docs/custom-blocks.md`](../../docs/custom-blocks.md)): the Books tab of the reading page at https://reading.chiuten.co, without its highlight graph. Bind **Books** to Readwise Library, **Goals** to Reading Goals and **Highlights** to Book Highlights. Goals and Highlights are optional: without them the goal bar and the highlights view are left out.
+A custom block in `blocks/reading-tracker/` (general guide: [`docs/custom-blocks.md`](../../docs/custom-blocks.md)): the Books tab of the reading page at https://reading.chiuten.co, without its highlight graph. Bind **Books** to Readwise Library, **Goals** to Reading Goals and **Highlights** to Highlights by Book. Goals and Highlights are optional: without them the goal bar and the highlights view are left out.
 
 - **Shows** finished books that have a finish date, and books being read. Private books are left out. One query holds at most 999 finished books (510 in December 2026); past that the footer says the oldest are missing.
 - **Ported from `denchiuten/reader-rhizome`.** `src/components`, `src/lib` and `block.css` keep that repo's file names and formatting so a change there can be carried over by diffing. What differs on purpose:
   - `components/ui/dialog.tsx` and `ClimbYear.tsx`, because nothing in a block can fill the screen (see "Dialogs and full-screen views" in the guide).
   - `lib/reading.ts` reads dates and genres as the worker wrote them.
   - Details open the book's highlights in the same panel (`BookHighlights.tsx`) instead of the highlight graph, and reviews render as plain text.
-- **Highlights view:** the book's page edge with one mark per highlight, placed by `Location` and scaled to the last highlight, because the book's own length isn't known in those units. A book with no highlights has no button. Neither does any book for a viewer who can't read Book Highlights; the SDK's docs say the rest of the block still loads then (`data_source_inaccessible`), which is **not yet checked** on a public page.
+- **Highlights view:** all of the book's highlights on one scrolling page, under a drawing of the book's page edge with one mark per highlight. A tap, a drag or the arrow keys on the edge jump to a highlight. Marks are placed by location and scaled to the last highlight, because the book's own length isn't known in those units. A passage noted `.h1` to `.h9` in Readwise is shown as a heading. A book with no highlights has no button, and neither does any book for a viewer who can't read Highlights by Book.
 - **Covers** are each page's cover, loaded from Bookwise's CloudFront host, two Amazon hosts and Readwise's S3 bucket under `network.fetch` grants. A workspace owner approves those once. Until then, books show the placeholder.
 - **Look:** its own night-blue theme with bundled fonts, the same in light and dark Notion.
 - `npm test` covers row mapping, highlights, genres and dialog placement. `?mock` renders invented books (`npm run dev:block`, then `/?mock`). **This repo is public: never commit real reading data**, including in the dev shell's `data/` folder.

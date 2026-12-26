@@ -4,6 +4,8 @@ export interface BookHighlight {
   id: string;
   text: string;
   note: string | null;
+  /** A chapter or section heading, tagged as one in Readwise. */
+  heading?: boolean;
   /** Where it is in the book, in whatever unit Readwise has. Only good for comparing within one book. */
   location: number | null;
 }
